@@ -139,8 +139,6 @@ export const SHOP_CHARACTERS: ShopCharacter[] = [
     skinColor: 0x4488ff, hairColor: 0x4488ff, shirtColor: 0x4488ff, pantsColor: 0x4488ff, hatColor: 0x2266cc, gender: 'boy' },
   { id: 'shop-pacman', name: 'Pac-Man', searchNames: ['pacman', 'pac man'], price: 3000,
     skinColor: 0xffdd00, hairColor: 0xffdd00, shirtColor: 0xffdd00, pantsColor: 0xffdd00, hatColor: -1, gender: 'boy' },
-  { id: 'shop-steve', name: 'Steve', searchNames: ['minecraft', 'creeper', 'minecraft steve'], price: 5000,
-    skinColor: 0xba8860, hairColor: 0x4a3020, shirtColor: 0x44bbbb, pantsColor: 0x2244aa, hatColor: -1, gender: 'boy' },
   { id: 'shop-alex', name: 'Alex', searchNames: ['minecraft alex'], price: 5000,
     skinColor: 0xf0dcc8, hairColor: 0xff6622, shirtColor: 0x44aa44, pantsColor: 0x6a4a2a, hatColor: -1, gender: 'girl' },
   { id: 'shop-sans', name: 'Sans', searchNames: ['undertale', 'skeleton', 'bad time'], price: 5000,

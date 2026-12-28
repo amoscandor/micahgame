@@ -135,14 +135,21 @@ export class BattleScene extends Phaser.Scene {
   private pRightUpperArm!: THREE.Group; private pRightForearm!: THREE.Group;
   private pThirdGun?: THREE.Group;
   // Glooper (clay stop-motion character): a camera-facing sprite that flips through
-  // keyed photo frames of his walk, seen from behind (the camera sits behind the player).
+  // keyed photo frames. Walk sheet is the back view (the camera sits behind the player).
+  // Chomp sheet plays once as his intro when the fight starts: he faces the camera,
+  // chomps with his belly mouth, then turns around so we end up behind him.
   private glooper?: {
     sprite: THREE.Sprite;
     walkTex: THREE.Texture;
+    chompTex: THREE.Texture;
     walkFrame: number;
     walkTimer: number;
+    introTime: number; // > 0 while the intro chomp is playing
   };
   private static GLOOPER_WALK_FRAMES = 10;
+  private static GLOOPER_CHOMP_FRAMES = 17;
+  // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.
+  private static GLOOPER_INTRO_SEQ = [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
   private pLeftThigh!: THREE.Group; private pLeftShin!: THREE.Group;
   private pRightThigh!: THREE.Group; private pRightShin!: THREE.Group;
 
@@ -1147,6 +1154,7 @@ export class BattleScene extends Phaser.Scene {
       // Show map screen — player picks landing spot
       this.showMapScreen(() => {
         this.startGameLoop();
+        this.startGlooperIntro();
       });
     }
   }
@@ -4013,6 +4021,7 @@ export class BattleScene extends Phaser.Scene {
         return tex;
       };
       const walkTex = loadSheet('walk.png', BattleScene.GLOOPER_WALK_FRAMES);
+      const chompTex = loadSheet('chomp.png', BattleScene.GLOOPER_CHOMP_FRAMES);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walkTex, transparent: true, alphaTest: 0.1 }));
       sprite.center.set(0.5, 0); // pivot at his feet
       sprite.scale.set(1.8, 1.8, 1);
@@ -4025,7 +4034,7 @@ export class BattleScene extends Phaser.Scene {
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.02;
       root.add(shadow);
-      this.glooper = { sprite, walkTex, walkFrame: 0, walkTimer: 0 };
+      this.glooper = { sprite, walkTex, chompTex, walkFrame: 0, walkTimer: 0, introTime: 0 };
     }
 
     // Attach a 3rd-person AR rifle to the torso (chest level) — visible only when the player
@@ -7354,10 +7363,28 @@ export class BattleScene extends Phaser.Scene {
     return false;
   }
 
-  // Flip Glooper's sprite through his walk frames while moving; stand on frame 0 when still.
+  // Play Glooper's chomp-and-turn-around intro (called when the fight starts).
+  private startGlooperIntro(): void {
+    if (this.glooper) this.glooper.introTime = 0.0001;
+  }
+
+  // Glooper's sprite: intro chomp (until it ends or he starts moving) > walk > stand.
   private updateGlooper(dt: number): void {
     const g = this.glooper;
     if (!g) return;
+    const mat = g.sprite.material;
+    if (g.introTime > 0) {
+      g.introTime += dt;
+      const seq = BattleScene.GLOOPER_INTRO_SEQ;
+      const idx = Math.floor(g.introTime * 7);
+      if (idx < seq.length && this.playerSpeed <= 0.3) {
+        if (mat.map !== g.chompTex) { mat.map = g.chompTex; mat.needsUpdate = true; }
+        g.chompTex.offset.x = seq[idx] / BattleScene.GLOOPER_CHOMP_FRAMES;
+        return;
+      }
+      g.introTime = 0;
+    }
+    if (mat.map !== g.walkTex) { mat.map = g.walkTex; mat.needsUpdate = true; }
     if (this.playerSpeed > 0.3) {
       g.walkTimer += dt;
       if (g.walkTimer >= 1 / 9) {
