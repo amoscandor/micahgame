@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -135,10 +134,6 @@ export class BattleScene extends Phaser.Scene {
   private pLeftUpperArm!: THREE.Group; private pLeftForearm!: THREE.Group;
   private pRightUpperArm!: THREE.Group; private pRightForearm!: THREE.Group;
   private pThirdGun?: THREE.Group;
-  private steveMixer?: THREE.AnimationMixer;
-  private steveIdleAction?: THREE.AnimationAction;
-  private steveRunAction?: THREE.AnimationAction;
-  private steveCurrentAction?: THREE.AnimationAction;
   // Glooper (clay stop-motion character): a camera-facing sprite that flips through
   // keyed photo frames of his walk, seen from behind (the camera sits behind the player).
   private glooper?: {
@@ -1422,17 +1417,6 @@ export class BattleScene extends Phaser.Scene {
         return;
       }
       this.updatePlayer(dt);
-      if (this.steveMixer) {
-        // Switch between idle and run when the player starts/stops moving.
-        const moving = this.playerSpeed > 0.3;
-        const desired = moving ? this.steveRunAction : this.steveIdleAction;
-        if (desired && desired !== this.steveCurrentAction) {
-          this.steveCurrentAction?.fadeOut(0.15);
-          desired.reset().fadeIn(0.15).play();
-          this.steveCurrentAction = desired;
-        }
-        this.steveMixer.update(dt);
-      }
       this.updateGlooper(dt);
       this.updateNPCs(dt);
       this.updateBullets(dt);
@@ -3834,8 +3818,6 @@ export class BattleScene extends Phaser.Scene {
           playerShirtBrand = custom.shirtBrand || null;
         }
       } catch (_e) { /* ignore */ }
-    } else if (this.selectedCharKey === 'char-steve') {
-      vis = { shirt: 0x00aaaa, skin: 0xba8860, pants: 0x4422aa, hair: 0x4a3020, eye: 0x4a7aaa };
     } else {
       const charIndex = parseInt(this.selectedCharKey.replace('char-', ''), 10);
       if (charIndex >= 0 && charIndex < CHAR_VISUALS.length) {
@@ -4015,36 +3997,6 @@ export class BattleScene extends Phaser.Scene {
     this.pLeftShin = leftShin;
     this.pRightThigh = rightThigh;
     this.pRightShin = rightShin;
-
-    // Steve character — replace the procedural body with the Quaternius FBX model (CC0).
-    if (this.selectedCharKey === 'char-steve') {
-      hips.visible = false;
-      const baseUrl = (import.meta.env?.BASE_URL ?? '/');
-      new FBXLoader().load(baseUrl + 'models/Steve.fbx', (fbx) => {
-        const bb = new THREE.Box3().setFromObject(fbx);
-        const size = new THREE.Vector3();
-        bb.getSize(size);
-        const longest = Math.max(size.x, size.y, size.z) || 1;
-        const fitScale = 1.9 / longest;
-        fbx.scale.setScalar(fitScale);
-        fbx.position.y = -bb.min.y * fitScale;
-        root.add(fbx);
-        // Pick idle + run/walk clips by name so we can switch when the player moves.
-        if (fbx.animations && fbx.animations.length > 0) {
-          const mixer = new THREE.AnimationMixer(fbx);
-          const clips = fbx.animations;
-          const idleClip = clips.find(c => /idle/i.test(c.name)) ?? clips[0];
-          const runClip = clips.find(c => /run/i.test(c.name))
-            ?? clips.find(c => /walk/i.test(c.name))
-            ?? clips[1] ?? clips[0];
-          this.steveIdleAction = mixer.clipAction(idleClip);
-          this.steveRunAction = mixer.clipAction(runClip);
-          this.steveIdleAction.play();
-          this.steveCurrentAction = this.steveIdleAction;
-          this.steveMixer = mixer;
-        }
-      });
-    }
 
     // Glooper — swap the procedural body for his stop-motion photo sprite.
     if (this.selectedCharKey === 'char-glooper') {

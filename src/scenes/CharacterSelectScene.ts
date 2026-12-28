@@ -31,7 +31,6 @@ export const CHARACTERS: CharacterData[] = [
   { key: 'char-17', name: 'Scarlett', gender: 'girl' },
   { key: 'char-18', name: 'Aria', gender: 'girl' },
   { key: 'char-19', name: 'Roxy', gender: 'girl' },
-  { key: 'char-steve', name: 'Steve', gender: 'boy' },
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
 ];
 
