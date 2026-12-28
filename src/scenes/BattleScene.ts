@@ -491,8 +491,11 @@ export class BattleScene extends Phaser.Scene {
     };
 
     // Right arm → pistol grip. Left arm → foregrip (further forward).
-    buildArm(0.18, -0.39, -0.25, false);
-    buildArm(0.18, -0.28, -0.65, true);
+    // Glooper has no hands in first person — his guns just float in front of the camera.
+    if (this.selectedCharKey !== 'char-glooper') {
+      buildArm(0.18, -0.39, -0.25, false);
+      buildArm(0.18, -0.28, -0.65, true);
+    }
 
     // First-person gun models — one for each weapon family
     const metalMat = new THREE.MeshStandardMaterial({ color: 0x2a2a30, roughness: 0.4, metalness: 0.7 });
