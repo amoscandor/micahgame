@@ -36,7 +36,6 @@ export class BootScene extends Phaser.Scene {
     this.load.image('char-tinfoilman', 'assets/characters/tinfoilman.png');
     // Glooper — clay stop-motion character (green-screen photos, keyed).
     this.load.image('char-glooper', 'assets/characters/glooper/portrait.png');
-    this.load.spritesheet('glooper-chomp', 'assets/characters/glooper/chomp.png', { frameWidth: 256, frameHeight: 256 });
 
     // Load real forest background photo
     this.load.image('forest-bg', 'assets/backgrounds/forest.jpg');

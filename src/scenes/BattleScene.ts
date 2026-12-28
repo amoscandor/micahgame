@@ -140,19 +140,14 @@ export class BattleScene extends Phaser.Scene {
   private steveRunAction?: THREE.AnimationAction;
   private steveCurrentAction?: THREE.AnimationAction;
   // Glooper (clay stop-motion character): a camera-facing sprite that flips through
-  // keyed photo frames. Walk sheet is the back view (camera sits behind the player);
-  // chomp sheet is the front-facing belly-mouth animation, played when he eats.
+  // keyed photo frames of his walk, seen from behind (the camera sits behind the player).
   private glooper?: {
     sprite: THREE.Sprite;
     walkTex: THREE.Texture;
-    chompTex: THREE.Texture;
     walkFrame: number;
     walkTimer: number;
-    chompTime: number; // > 0 while the chomp is playing
   };
   private static GLOOPER_WALK_FRAMES = 10;
-  private static GLOOPER_CHOMP_FRAMES = 17;
-  private static GLOOPER_CHOMP_SEQ = [1, 2, 3, 4, 5, 6, 6, 7, 8, 9];
   private pLeftThigh!: THREE.Group; private pLeftShin!: THREE.Group;
   private pRightThigh!: THREE.Group; private pRightShin!: THREE.Group;
 
@@ -4066,7 +4061,6 @@ export class BattleScene extends Phaser.Scene {
         return tex;
       };
       const walkTex = loadSheet('walk.png', BattleScene.GLOOPER_WALK_FRAMES);
-      const chompTex = loadSheet('chomp.png', BattleScene.GLOOPER_CHOMP_FRAMES);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walkTex, transparent: true, alphaTest: 0.1 }));
       sprite.center.set(0.5, 0); // pivot at his feet
       sprite.scale.set(1.8, 1.8, 1);
@@ -4079,7 +4073,7 @@ export class BattleScene extends Phaser.Scene {
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.02;
       root.add(shadow);
-      this.glooper = { sprite, walkTex, chompTex, walkFrame: 0, walkTimer: 0, chompTime: 0 };
+      this.glooper = { sprite, walkTex, walkFrame: 0, walkTimer: 0 };
     }
 
     // Attach a 3rd-person AR rifle to the torso (chest level) — visible only when the player
@@ -7408,23 +7402,10 @@ export class BattleScene extends Phaser.Scene {
     return false;
   }
 
-  // Flip Glooper's sprite to the right photo frame: chomp (when eating) > walk > stand.
+  // Flip Glooper's sprite through his walk frames while moving; stand on frame 0 when still.
   private updateGlooper(dt: number): void {
     const g = this.glooper;
     if (!g) return;
-    const mat = g.sprite.material;
-    if (g.chompTime > 0) {
-      g.chompTime += dt;
-      const seq = BattleScene.GLOOPER_CHOMP_SEQ;
-      const idx = Math.floor(g.chompTime * 7);
-      if (idx < seq.length) {
-        if (mat.map !== g.chompTex) { mat.map = g.chompTex; mat.needsUpdate = true; }
-        g.chompTex.offset.x = seq[idx] / BattleScene.GLOOPER_CHOMP_FRAMES;
-        return;
-      }
-      g.chompTime = 0;
-    }
-    if (mat.map !== g.walkTex) { mat.map = g.walkTex; mat.needsUpdate = true; }
     if (this.playerSpeed > 0.3) {
       g.walkTimer += dt;
       if (g.walkTimer >= 1 / 9) {
@@ -7453,7 +7434,6 @@ export class BattleScene extends Phaser.Scene {
     }
     this.showPickupMsg(`+25 HP from ${this.playerGun}!`);
     this.playSfx('pickup', 0.5);
-    if (this.glooper) this.glooper.chompTime = 0.0001; // Glooper eats with his belly mouth
     // Decrement / clear
     this.playerItemCount -= 1;
     if (this.playerItemCount <= 0) {
