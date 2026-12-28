@@ -22,7 +22,8 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [BootScene, TitleScene, CharacterSelectScene, ModeSelectScene, LobbyScene, BattleScene, BossScene, GameOverScene, CharacterCreatorScene, CharacterShopScene, ShopHubScene, ArmorShopScene, SettingsScene, DrawOnSkinScene, PetShopScene],
 };
 
-new Phaser.Game(config);
+const __game = new Phaser.Game(config);
+if (import.meta.env.DEV) (window as any).__game = __game;
 
 // Background music for every non-battle scene. Battle/Boss scenes stop it.
 startMenuMusic();

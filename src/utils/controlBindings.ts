@@ -42,7 +42,7 @@ export const ACTION_LABELS: Record<keyof ControlScheme, string> = {
   jump: 'Jump',
   sprint: 'Run (hold)',
   walk: 'Walk (hold)',
-  enterCar: 'Ride/Dismount Dino',
+  enterCar: 'Ride/Dismount',
   quit: 'Quit',
   stop: 'Stop',
 };
