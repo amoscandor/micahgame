@@ -142,12 +142,18 @@ export class BattleScene extends Phaser.Scene {
     sprite: THREE.Sprite;
     walkTex: THREE.Texture;
     chompTex: THREE.Texture;
+    deathTex: THREE.Texture;
+    shadow: THREE.Mesh;
     walkFrame: number;
     walkTimer: number;
     introTime: number; // > 0 while the intro chomp is playing
+    dying: boolean;    // death animation is playing (game over waits for it)
+    deathDone: boolean;
   };
   private static GLOOPER_WALK_FRAMES = 10;
   private static GLOOPER_CHOMP_FRAMES = 17;
+  // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
+  private static GLOOPER_DEATH_FRAMES = 15;
   // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.
   private static GLOOPER_INTRO_SEQ = [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
   private pLeftThigh!: THREE.Group; private pLeftShin!: THREE.Group;
@@ -3812,6 +3818,8 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createPlayerModel(): void {
+    // The scene instance is reused between games, so clear any previous Glooper.
+    this.glooper = undefined;
     // Use the selected character's colors
     let vis = { shirt: 0x2288ff, skin: 0xf0c8a0, pants: 0x1a1a3a, hair: 0x553311, eye: 0x2266cc };
     let playerHatColor = -1; // -1 = no hat
@@ -4025,6 +4033,7 @@ export class BattleScene extends Phaser.Scene {
       };
       const walkTex = loadSheet('walk.png', BattleScene.GLOOPER_WALK_FRAMES);
       const chompTex = loadSheet('chomp.png', BattleScene.GLOOPER_CHOMP_FRAMES);
+      const deathTex = loadSheet('death.png', BattleScene.GLOOPER_DEATH_FRAMES);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walkTex, transparent: true, alphaTest: 0.1 }));
       sprite.center.set(0.5, 0); // pivot at his feet
       sprite.scale.set(1.8, 1.8, 1);
@@ -4037,7 +4046,7 @@ export class BattleScene extends Phaser.Scene {
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.02;
       root.add(shadow);
-      this.glooper = { sprite, walkTex, chompTex, walkFrame: 0, walkTimer: 0, introTime: 0 };
+      this.glooper = { sprite, walkTex, chompTex, deathTex, shadow, walkFrame: 0, walkTimer: 0, introTime: 0, dying: false, deathDone: false };
     }
 
     // Attach a 3rd-person AR rifle to the torso (chest level) — visible only when the player
@@ -8401,9 +8410,55 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  // Glooper's stop-motion death, filmed from in front of him (the photos face the camera).
+  // Runs its own little render loop, then calls onDone.
+  private playGlooperDeath(onDone: () => void): void {
+    const g = this.glooper!;
+    const mat = g.sprite.material;
+    mat.map = g.deathTex;
+    mat.needsUpdate = true;
+    g.deathTex.offset.x = 0;
+    this.playerModel.visible = true;
+    if (this.fpArms) this.fpArms.visible = false;
+    // Camera a few steps in front of him, looking back at him.
+    const p = this.playerModel.position;
+    this.camera.position.set(p.x - Math.sin(this.lookAngle) * 2.6, p.y + 1.1, p.z - Math.cos(this.lookAngle) * 2.6);
+    this.camera.lookAt(p.x, p.y + 0.6, p.z);
+    const n = BattleScene.GLOOPER_DEATH_FRAMES;
+    let t = 0;
+    let last = performance.now();
+    const step = () => {
+      const now = performance.now();
+      t += Math.min((now - last) / 1000, 0.1);
+      last = now;
+      const idx = Math.min(Math.floor(t * 7), n - 1);
+      g.deathTex.offset.x = idx / n;
+      g.shadow.visible = idx < n - 1; // he's gone on the last frame
+      this.threeRenderer.render(this.scene3d, this.camera);
+      if (idx >= n - 1) {
+        setTimeout(onDone, 500);
+        return;
+      }
+      this.animFrameId = requestAnimationFrame(step);
+    };
+    step();
+  }
+
   private showGameOver(cause = 'ELIMINATED'): void {
-    // Make player lie on the floor with X eyes
-    if (this.playerModel) {
+    // Glooper plays his death animation first, then the game over screen appears.
+    if (this.glooper && !this.glooper.deathDone) {
+      if (this.glooper.dying) return;
+      this.glooper.dying = true;
+      cancelAnimationFrame(this.animFrameId);
+      if (document.pointerLockElement) document.exitPointerLock();
+      this.playGlooperDeath(() => {
+        if (this.glooper) this.glooper.deathDone = true;
+        this.showGameOver(cause);
+      });
+      return;
+    }
+    // Make player lie on the floor with X eyes (Glooper has already melted away)
+    if (this.playerModel && !this.glooper) {
       // Lay the player on their back
       this.playerModel.rotation.x = -Math.PI / 2;
       const groundY = this.getTerrainHeight(this.playerModel.position.x, this.playerModel.position.z);
