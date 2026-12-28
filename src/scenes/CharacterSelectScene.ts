@@ -32,13 +32,14 @@ export const CHARACTERS: CharacterData[] = [
   { key: 'char-18', name: 'Aria', gender: 'girl' },
   { key: 'char-19', name: 'Roxy', gender: 'girl' },
   { key: 'char-steve', name: 'Steve', gender: 'boy' },
+  { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
 ];
 
 export class CharacterSelectScene extends Phaser.Scene {
   private selectedIndex: number = 0;
   private selectionBorder!: Phaser.GameObjects.Graphics;
   private focusBorder!: Phaser.GameObjects.Graphics;
-  private bigPreview!: Phaser.GameObjects.Image;
+  private bigPreview!: Phaser.GameObjects.Sprite;
   private bigName!: Phaser.GameObjects.Text;
   private deleteBtn!: Phaser.GameObjects.Container;
   private gpPrev: Record<string, boolean> = {};
@@ -253,8 +254,19 @@ export class CharacterSelectScene extends Phaser.Scene {
     previewPanel.fillStyle(0x151525, 0.6);
     previewPanel.fillRoundedRect(previewX - 80, 38, 160, 260, 8);
 
-    this.bigPreview = this.add.image(previewX, previewY, CHARACTERS[0].key)
+    this.bigPreview = this.add.sprite(previewX, previewY, CHARACTERS[0].key)
       .setDisplaySize(120, 120).setDepth(10);
+
+    // Glooper's preview plays his stop-motion belly chomp (front-facing frames).
+    if (!this.anims.exists('glooper-chomp-preview') && this.textures.exists('glooper-chomp')) {
+      this.anims.create({
+        key: 'glooper-chomp-preview',
+        frames: this.anims.generateFrameNumbers('glooper-chomp', { frames: [1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 9] }),
+        frameRate: 6,
+        repeat: -1,
+        repeatDelay: 900,
+      });
+    }
 
     // Idle sway
     this.tweens.add({
@@ -408,7 +420,12 @@ export class CharacterSelectScene extends Phaser.Scene {
     this.selectionBorder.strokeRoundedRect(x - 14, y - 14, 28, 42, 4);
 
     // Update preview
-    this.bigPreview.setTexture(selected.key);
+    if (selected.key === 'char-glooper' && this.anims.exists('glooper-chomp-preview')) {
+      this.bigPreview.play('glooper-chomp-preview');
+    } else {
+      this.bigPreview.stop();
+      this.bigPreview.setTexture(selected.key);
+    }
     this.bigPreview.setDisplaySize(120, 120);
     this.bigName.setText(selected.name);
 
