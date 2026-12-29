@@ -165,35 +165,10 @@ export class CharacterSelectScene extends Phaser.Scene {
         });
     }
 
-    // "MAKE YOUR OWN" button below grid (shifted left)
-    const makeX = 95;
-    const makeY = 330;
-    const makeBg = this.add.graphics();
-    makeBg.fillStyle(0x000000, 0.3);
-    makeBg.fillRoundedRect(makeX - 62, makeY - 11, 124, 24, 6);
-    makeBg.fillStyle(0x44aaff);
-    makeBg.fillRoundedRect(makeX - 60, makeY - 12, 120, 22, 5);
-    makeBg.fillStyle(0x66ccff, 0.4);
-    makeBg.fillRoundedRect(makeX - 56, makeY - 10, 112, 10, 3);
-    this.add.text(makeX, makeY - 1, '+ MAKE YOUR OWN', {
-      fontSize: '10px',
-      fontFamily: 'Arial Black, sans-serif',
-      color: '#000000',
-    }).setOrigin(0.5);
-    const makeConfirm = () => {
-      this.cameras.main.fadeOut(300, 0, 0, 0);
-      this.time.delayedCall(300, () => {
-        this.scene.start('CharacterCreatorScene');
-      });
-    };
-    this.onMakeConfirm = makeConfirm;
-    this.add.rectangle(makeX, makeY, 130, 28, 0x000000, 0)
-      .setInteractive({ useHandCursor: true }).setDepth(100)
-      .on('pointerdown', makeConfirm);
-    this.makeBtnBounds = { x: makeX, y: makeY, w: 130, h: 28 };
+    // (The MAKE YOUR OWN button was removed: only Glooper and Hoursey are playable.)
 
-    // "SHOP" button (right of MAKE YOUR OWN)
-    const shopX = 245;
+    // "SHOP" button (armor and pets), centred under the grid
+    const shopX = 173;
     const shopY = 330;
     const shopBg = this.add.graphics();
     shopBg.fillStyle(0x000000, 0.3);
@@ -581,7 +556,7 @@ export class CharacterSelectScene extends Phaser.Scene {
             this.updateSelection();
           } else if (Math.floor(this.selectedIndex / cols) === lastRow) {
             // Leave the grid and land on MAKE YOUR OWN / SHOP depending on column
-            this.focusZone = (this.selectedIndex % cols) < 5 ? 'make' : 'shop';
+            this.focusZone = 'shop';
             this.updateSelection();
           }
         }
@@ -589,7 +564,6 @@ export class CharacterSelectScene extends Phaser.Scene {
         if (goRight) { this.focusZone = 'shop'; this.updateSelection(); }
         if (goUp) { this.focusZone = 'grid'; this.updateSelection(); }
       } else if (this.focusZone === 'shop') {
-        if (goLeft) { this.focusZone = 'make'; this.updateSelection(); }
         if (goUp) { this.focusZone = 'grid'; this.updateSelection(); }
       }
 

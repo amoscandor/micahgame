@@ -39,7 +39,7 @@ export class ShopHubScene extends Phaser.Scene {
     const btnW = 180;
     const btnH = 50;
     const centerX = GAME_WIDTH / 2;
-    const startY = GAME_HEIGHT / 2 - 60;
+    const startY = GAME_HEIGHT / 2 - 30; // two buttons (armor, pets), centred
     const gap = 65;
 
     // ARMOR button
@@ -91,30 +91,7 @@ export class ShopHubScene extends Phaser.Scene {
     this.focusRects.push({ x: centerX, y: petY, w: btnW, h: btnH });
     this.focusActions.push(petGo);
 
-    // DRAW ON SKIN button
-    const drawY = startY + gap * 2;
-    const drawBg = this.add.graphics();
-    drawBg.fillStyle(0x000000, 0.3);
-    drawBg.fillRoundedRect(centerX - btnW / 2 - 2, drawY - btnH / 2 - 2, btnW + 4, btnH + 4, 10);
-    drawBg.fillStyle(0x2288ff);
-    drawBg.fillRoundedRect(centerX - btnW / 2, drawY - btnH / 2, btnW, btnH, 8);
-    drawBg.fillStyle(0x44aaff, 0.4);
-    drawBg.fillRoundedRect(centerX - btnW / 2 + 4, drawY - btnH / 2 + 2, btnW - 8, btnH / 2 - 2, 6);
-
-    this.add.text(centerX, drawY, 'DRAW ON SKIN', {
-      fontSize: '16px', fontFamily: 'Arial Black, sans-serif',
-      color: '#ffffff', stroke: '#000', strokeThickness: 2,
-    }).setOrigin(0.5);
-
-    const drawGo = () => {
-      this.cameras.main.fadeOut(200, 0, 0, 0);
-      this.time.delayedCall(200, () => { this.scene.start('DrawOnSkinScene'); });
-    };
-    this.add.rectangle(centerX, drawY, btnW, btnH, 0x000000, 0)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', drawGo);
-    this.focusRects.push({ x: centerX, y: drawY, w: btnW, h: btnH });
-    this.focusActions.push(drawGo);
+    // (DRAW ON SKIN was removed: drawn skins are characters, and only Glooper and Hoursey are playable.)
 
     this.focusHighlight = this.add.graphics().setDepth(50);
     this.drawFocusHighlight();
