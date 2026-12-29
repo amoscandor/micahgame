@@ -4068,6 +4068,7 @@ export class BattleScene extends Phaser.Scene {
       hips.visible = false;
       const isGlooper = this.selectedCharKey === 'char-glooper';
       const isBob = this.selectedCharKey === 'char-bob';
+      const isSuly = this.selectedCharKey === 'char-suly';
       const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + this.selectedCharKey.replace('char-', '') + '/';
       const loader = new THREE.TextureLoader();
       const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5, cy = 0): PhotoAnim => {
@@ -4103,6 +4104,11 @@ export class BattleScene extends Phaser.Scene {
         introSeq = isEvolved('char-glooper')
           ? [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
           : [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
+      } else if (isSuly) {
+        // Suly (pink clay head, purple face): one still photo until her animation photos arrive.
+        const still = (): PhotoAnim => anim('stand.png', 1, 1, 1, 1.6, 0.92);
+        walk = still(); chomp = still(); death = still(); flip = still();
+        introSeq = [0];
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
@@ -7689,7 +7695,7 @@ export class BattleScene extends Phaser.Scene {
 
   // Characters made from the user's photos (no block body, no hands).
   private isPhotoChar(): boolean {
-    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob';
+    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob' || this.selectedCharKey === 'char-suly';
   }
 
   // Play the photo character's intro (Glooper's chomp, Hoursey's close-up) when the fight starts.
