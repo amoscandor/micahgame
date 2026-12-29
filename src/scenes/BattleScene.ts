@@ -4106,9 +4106,11 @@ export class BattleScene extends Phaser.Scene {
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = anim('walk.png', 8, 8, 1, 1.61, 1.77);
+        // His face falls off, he crumples into a little lump, then he's gone (last frame is empty).
+        death = anim('death.png', 12, 12, 1, 1.73, 1.59);
         // Still photo for the rest until those animation photos arrive.
         const still = (): PhotoAnim => anim('stand.png', 1, 1, 1, 1.27, 1.4);
-        chomp = still(); death = still(); flip = still();
+        chomp = still(); flip = still();
         introSeq = [0];
       } else {
         // Sizes keep him 1.8 tall from behind in every sheet (each photo set was framed differently).
