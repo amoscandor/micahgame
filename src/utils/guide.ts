@@ -1,4 +1,4 @@
-// The game guide: the user's clay character walks in (stop-motion frames), then explains the
+// The game guide, Oper (Glooper's brother): the user's clay character walks in (stop-motion frames), then explains the
 // game out loud with the browser's built-in voice (speechSynthesis — free, no account), with a
 // speech bubble and a talking mouth. Shown on the character-select screen the first time.
 
@@ -17,7 +17,7 @@ function lines(): string[] {
     ? 'Use the joystick on the left to move, and drag on the right side of the screen to look around. Tap FIRE to shoot and JUMP to jump. Tap JUMP twice fast to do a backflip!'
     : 'Use the arrow keys to move and the mouse to look around. Press W to shoot and Q to jump. Press Q twice fast to do a backflip!';
   return [
-    'Hi! Welcome to Fighting Wars! I will show you how to play.',
+    "Hi! I'm Oper, Glooper's brother! Welcome to Fighting Wars! I will show you how to play.",
     'First, pick your character. Tap one you like, then press PLAY.',
     'Next you will see a map. Tap where you want to land.',
     controls,
@@ -56,7 +56,7 @@ export function showGuide(force = false): GuideHandle | null {
 
   const img = document.createElement('img');
   img.src = srcs[0];
-  img.alt = 'Guide';
+  img.alt = 'Oper';
   // Frames are 595x421; he stands in the lower-middle of each frame.
   img.style.cssText = 'position:absolute;left:0;bottom:0;width:min(40vw,440px);max-height:72vh;object-fit:contain;object-position:left bottom;height:auto;pointer-events:none;filter:drop-shadow(3px 6px 6px rgba(0,0,0,0.45))';
   root.appendChild(img);
