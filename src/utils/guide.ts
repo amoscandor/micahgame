@@ -3,13 +3,15 @@
 // with a speech bubble and a talking mouth. If a recording can't load, the browser's built-in
 // voice (speechSynthesis) reads the line instead. Shown on character select the first time.
 
+import { holdMenuMusic } from './menuMusic';
+
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/guide/';
 const INTRO_FRAMES = 15;
 const INTRO_FPS = 7;
 const SEEN_KEY = 'fw-guide-seen';
 
 export interface GuideHandle {
-  destroy(): void;
+  destroy(resumeMusic?: boolean): void;
 }
 
 // Each line, and which recording (line-N.m4a) says it.
@@ -35,10 +37,12 @@ let current: GuideHandle | null = null;
 /** Show the guide if this player hasn't seen it yet (or always, with force). */
 export function showGuide(force = false): GuideHandle | null {
   if (!force && localStorage.getItem(SEEN_KEY)) return null;
-  current?.destroy();
+  current?.destroy(false); // replacing him: the music stays paused
 
   const script = lines();
   const synth: SpeechSynthesis | undefined = window.speechSynthesis;
+  // The music pauses while Oper is here so you can hear him; it comes back when he's done.
+  holdMenuMusic(true);
   let destroyed = false;
   let lineIdx = -1;
   let lineStart = 0;
@@ -202,9 +206,10 @@ export function showGuide(force = false): GuideHandle | null {
   }, 150);
 
   const handle: GuideHandle = {
-    destroy() {
+    destroy(resumeMusic = true) {
       if (destroyed) return;
       destroyed = true;
+      holdMenuMusic(false, resumeMusic);
       if (introTimer) window.clearInterval(introTimer);
       window.clearInterval(talkTimer);
       synth?.cancel();
@@ -217,6 +222,7 @@ export function showGuide(force = false): GuideHandle | null {
   return handle;
 }
 
+// Called when leaving the screen: close Oper without starting the music back up.
 export function hideGuide(): void {
-  current?.destroy();
+  current?.destroy(false);
 }
