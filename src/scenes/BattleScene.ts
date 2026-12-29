@@ -7543,8 +7543,6 @@ export class BattleScene extends Phaser.Scene {
 
   // Pizza/cookie are stackable consumables. Everything else is a gun (one per slot).
   private static STACKABLE = new Set(['pizza', 'cookie']);
-  // How fast bots walk toward you before they're close enough to fight (m/s).
-  private static BOT_HUNT_SPEED = 3.5;
   private static STACK_MAX = 10;
 
   private slotIcon(name: string): string {
@@ -8053,10 +8051,8 @@ export class BattleScene extends Phaser.Scene {
         }
       }
 
-      // Check hit against all NPCs. Bot bullets never hurt other bots — they're all on the
-      // same side now, hunting you.
-      const isBotBullet = b.owner >= 0 && b.owner !== 9999;
-      if (!hit && !isBotBullet) {
+      // Check hit against all NPCs (skip the shooter)
+      if (!hit) {
         for (let n = 0; n < this.npcs.length; n++) {
           const npc = this.npcs[n];
           if (npc.dead || n === b.owner) continue;
@@ -8422,17 +8418,11 @@ export class BattleScene extends Phaser.Scene {
       if (npc.dead) continue;
       const dxToP = npc.mesh.position.x - this.playerPos.x;
       const dzToP = npc.mesh.position.z - this.playerPos.z;
-      if (dxToP * dxToP + dzToP * dzToP > cullSqr) {
-        // Far away (too far to see): just walk straight toward you, no animation needed.
-        const len = Math.sqrt(dxToP * dxToP + dzToP * dzToP) || 1;
-        npc.mesh.position.x -= (dxToP / len) * BattleScene.BOT_HUNT_SPEED * dt;
-        npc.mesh.position.z -= (dzToP / len) * BattleScene.BOT_HUNT_SPEED * dt;
-        continue;
-      }
+      if (dxToP * dxToP + dzToP * dzToP > cullSqr) continue;
 
       if (driverIdx.has(npcIdx)) continue;
-      // Every bot hunts YOU (they never fight each other).
-      const aggroRange = 100;
+      // Every bot fights you when you get close (none of them just stand there).
+      const aggroRange = 80;
       const shootRange = 50;
 
       let targetX = 0, targetY = 0, targetZ = 0;
@@ -8449,6 +8439,23 @@ export class BattleScene extends Phaser.Scene {
         targetY = this.playerPos.y + 1;
         targetZ = this.playerPos.z;
         targetIsPlayer = true;
+      } else {
+        // Player out of range — fall back to nearest other NPC so they still fight.
+        let targetDistSqr = targetDist * targetDist;
+        for (let j = 0; j < this.npcs.length; j++) {
+          if (j === npcIdx || this.npcs[j].dead) continue;
+          const other = this.npcs[j];
+          const odx = other.mesh.position.x - npc.mesh.position.x;
+          const odz = other.mesh.position.z - npc.mesh.position.z;
+          const odistSqr = odx * odx + odz * odz;
+          if (odistSqr < targetDistSqr) {
+            targetDistSqr = odistSqr;
+            targetX = other.mesh.position.x;
+            targetY = other.mesh.position.y + 1;
+            targetZ = other.mesh.position.z;
+          }
+        }
+        targetDist = Math.sqrt(targetDistSqr);
       }
 
       if (targetDist < aggroRange) {
@@ -8520,6 +8527,9 @@ export class BattleScene extends Phaser.Scene {
 
         // Shoot at target when in range — burst fire + aim jitter
         if (targetDist < shootRange) {
+          // npc.timer is shared with wandering (2–6 s); don't let a leftover wander wait
+          // stop a bot from shooting for ages after it spots you.
+          if (npc.timer > 0.15) npc.timer = Math.random() * 0.15;
           // Refresh aim jitter periodically
           npc.aimErrTimer = (npc.aimErrTimer ?? 0) - dt;
           if (npc.aimErrTimer <= 0) {
@@ -8567,16 +8577,20 @@ export class BattleScene extends Phaser.Scene {
           }
         }
       } else {
-        // Not close enough to fight yet: head toward you (with a little zig-zag so they
-        // don't all walk in a perfect line).
+        // Normal wandering behavior
         npc.timer -= dt;
         if (npc.timer <= 0) {
-          const len = Math.sqrt(dxToP * dxToP + dzToP * dzToP) || 1;
-          const side = (Math.random() - 0.5) * 0.8;
-          const dirX = -dxToP / len, dirZ = -dzToP / len;
-          npc.vx = (dirX - dirZ * side) * BattleScene.BOT_HUNT_SPEED;
-          npc.vz = (dirZ + dirX * side) * BattleScene.BOT_HUNT_SPEED;
-          npc.timer = 1.5 + Math.random() * 2;
+          const r = Math.random();
+          if (r < 0.2) {
+            npc.vx = 0; npc.vz = 0;
+          } else if (r < 0.7) {
+            npc.vx = (Math.random() - 0.5) * 2.5;
+            npc.vz = (Math.random() - 0.5) * 2.5;
+          } else {
+            npc.vx = (Math.random() - 0.5) * 5;
+            npc.vz = (Math.random() - 0.5) * 5;
+          }
+          npc.timer = 2 + Math.random() * 4;
         }
       }
 
