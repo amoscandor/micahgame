@@ -20,6 +20,16 @@ export const CHARACTERS: CharacterData[] = [
   { key: 'char-bob', name: 'Bob', gender: 'boy' },
 ];
 
+// Evolving stop-motions the user made (sheet of frames, played on the select screen).
+type EvolveFilm = { file: string; frames: number; frameWidth: number; frameHeight: number; fps: number };
+const EVOLVE_FILMS: Record<string, EvolveFilm> = {
+  // Glooper spins, grows and gets a giant mouth.
+  'char-glooper': { file: 'assets/characters/glooper/evolve.png', frames: 26, frameWidth: 237, frameHeight: 256, fps: 9 },
+  // Bob crumples, gets reshaped with big eyes, angry eyebrows and fangs, then walks off.
+  'char-bob': { file: 'assets/characters/bob/evolve.png', frames: 41, frameWidth: 230, frameHeight: 256, fps: 10 },
+};
+
+
 export class CharacterSelectScene extends Phaser.Scene {
   private selectedIndex: number = 0;
   private selectionBorder!: Phaser.GameObjects.Graphics;
@@ -415,38 +425,40 @@ export class CharacterSelectScene extends Phaser.Scene {
       this.tweens.add({ targets: warn, alpha: 0, delay: 1400, duration: 400, onComplete: () => warn.destroy() });
       return;
     }
-    // Glooper plays his evolving stop-motion first.
-    if (selected.key === 'char-glooper') {
-      this.playGlooperEvolve(() => this.evolveCelebrate(px, py));
+    // Characters with an evolving stop-motion play it first.
+    const film = EVOLVE_FILMS[selected.key];
+    if (film) {
+      this.playEvolveFilm(selected.key, selected.name, film, () => this.evolveCelebrate(px, py));
       return;
     }
     this.evolveCelebrate(px, py);
   }
 
-  // Glooper's evolution photos (spin, grow, giant mouth) over a dark screen.
-  private playGlooperEvolve(onDone: () => void): void {
+  // A character's evolution photos over a dark screen, then the ULTRA name.
+  private playEvolveFilm(charKey: string, name: string, film: EvolveFilm, onDone: () => void): void {
     const blocker = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.85)
       .setDepth(300).setInteractive();
-    const title = this.add.text(GAME_WIDTH / 2, 24, 'GLOOPER IS EVOLVING...', {
+    const title = this.add.text(GAME_WIDTH / 2, 24, `${name.toUpperCase()} IS EVOLVING...`, {
       fontSize: '18px', fontFamily: 'Arial Black, sans-serif', color: '#ffd700', stroke: '#000', strokeThickness: 4,
     }).setOrigin(0.5).setDepth(301);
+    const texKey = charKey + '-evolve';
     const play = () => {
-      const spr = this.add.sprite(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 15, 'glooper-evolve', 0).setDepth(301);
-      spr.setDisplaySize(300 * 237 / 256, 300);
+      const spr = this.add.sprite(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 15, texKey, 0).setDepth(301);
+      spr.setDisplaySize(300 * film.frameWidth / film.frameHeight, 300);
       let f = 0;
       const timer = this.time.addEvent({
-        delay: 1000 / 9, loop: true, callback: () => {
+        delay: 1000 / film.fps, loop: true, callback: () => {
           f++;
-          if (f < 26) { spr.setFrame(f); return; }
-          if (f < 40) return; // hold the last pose for a moment
+          if (f < film.frames) { spr.setFrame(f); return; }
+          if (f < film.frames + 14) return; // hold the last pose for a moment
           timer.remove();
-          title.setText('ULTRA GLOOPER!');
+          title.setText(`${ultraName(name).toUpperCase()}!`);
           this.time.delayedCall(700, () => { spr.destroy(); title.destroy(); blocker.destroy(); onDone(); });
         },
       });
     };
-    if (this.textures.exists('glooper-evolve')) { play(); return; }
-    this.load.spritesheet('glooper-evolve', 'assets/characters/glooper/evolve.png', { frameWidth: 237, frameHeight: 256 });
+    if (this.textures.exists(texKey)) { play(); return; }
+    this.load.spritesheet(texKey, film.file, { frameWidth: film.frameWidth, frameHeight: film.frameHeight });
     this.load.once('complete', play);
     this.load.start();
   }
