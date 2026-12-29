@@ -4105,7 +4105,9 @@ export class BattleScene extends Phaser.Scene {
           : [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
-        walk = anim('walk.png', 8, 8, 1, 1.61, 1.77);
+        walk = isEvolved('char-bob')
+          ? anim('mega_walk.png', 7, 7, 1, 1.51, 1.52) // Mega Bob tumbling, big eyes and angry eyebrows
+          : anim('walk.png', 8, 8, 1, 1.61, 1.77);
         // His face falls off, he crumples into a little lump, then he's gone (last frame is empty).
         death = anim('death.png', 12, 12, 1, 1.73, 1.59);
         // Start: looks right at you up close, turns around, then the camera pulls back so he
