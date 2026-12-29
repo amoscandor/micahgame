@@ -55,6 +55,10 @@ export const CHAR_VISUALS: { shirt: number; skin: number; pants: number; hair: n
   { shirt: 0x7a0000, skin: 0xba8860, pants: 0x440000, hair: 0x0a0a0a, eye: 0x4a3a2a },  // Roxy
 ];
 
+// One stop-motion animation packed in a sprite sheet (a grid of frames, left to right,
+// top to bottom). w/h is the sprite size in the world, cx where his middle is (0..1).
+type PhotoAnim = { tex: THREE.Texture; frames: number; cols: number; rows: number; w: number; h: number; cx: number };
+
 export class BattleScene extends Phaser.Scene {
   private threeRenderer!: THREE.WebGLRenderer;
   private scene3d!: THREE.Scene;
@@ -140,34 +144,27 @@ export class BattleScene extends Phaser.Scene {
   private compassNeedles: THREE.Object3D[] = [];
   private compassDistShown = -1;
   private compassHud?: HTMLDivElement; // big moving compass on screen (3rd person)
-  // Glooper (clay stop-motion character): a camera-facing sprite that flips through
-  // keyed photo frames. Walk sheet is the back view (the camera sits behind the player).
-  // Chomp sheet plays once as his intro when the fight starts: he faces the camera,
-  // chomps with his belly mouth, then turns around so we end up behind him.
+  // Photo characters (Glooper the clay guy, Hoursey the horse puppet): a camera-facing
+  // sprite that flips through keyed photo frames. Walk sheet is the back view (the camera
+  // sits behind the player). The intro sheet plays once when the fight starts: he faces
+  // the camera, then turns around so we end up behind him.
   private glooper?: {
     sprite: THREE.Sprite;
-    walkTex: THREE.Texture;
-    chompTex: THREE.Texture;
-    deathTex: THREE.Texture;
-    flipTex: THREE.Texture;
+    walk: PhotoAnim;
+    chomp: PhotoAnim;  // the fight-start intro
+    death: PhotoAnim;
+    flip: PhotoAnim;
+    introSeq: number[];
     shadow: THREE.Mesh;
     flipTime: number;  // > 0 while his stop-motion backflip is playing
     walkFrame: number;
     walkTimer: number;
-    introTime: number; // > 0 while the intro chomp is playing
+    introTime: number; // > 0 while the intro is playing
     dying: boolean;    // death animation is playing (game over waits for it)
     deathDone: boolean;
   };
-  private static GLOOPER_WALK_FRAMES = 10;
   private static GLOOPER_WALK_FPS = 11; // waddle speed (photos per second)
-  private static GLOOPER_CHOMP_FRAMES = 17;
-  // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
-  private static GLOOPER_DEATH_FRAMES = 15;
-  // Backflip (double-tap jump): photos of him being flipped, with the hand removed.
-  private static GLOOPER_FLIP_FRAMES = 14;
   private static GLOOPER_FLIP_FPS = 14;
-  // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.
-  private static GLOOPER_INTRO_SEQ = [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
   private pLeftThigh!: THREE.Group; private pLeftShin!: THREE.Group;
   private pRightThigh!: THREE.Group; private pRightShin!: THREE.Group;
 
@@ -4059,55 +4056,56 @@ export class BattleScene extends Phaser.Scene {
     this.pRightThigh = rightThigh;
     this.pRightShin = rightShin;
 
-    // Glooper — swap the procedural body for his stop-motion photo sprite.
-    if (this.selectedCharKey === 'char-glooper') {
+    // Glooper / Hoursey — swap the procedural body for their stop-motion photo sprite.
+    if (this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey') {
       hips.visible = false;
-      const baseUrl = (import.meta.env?.BASE_URL ?? '/');
+      const isGlooper = this.selectedCharKey === 'char-glooper';
+      const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + (isGlooper ? 'glooper/' : 'hoursey/');
       const loader = new THREE.TextureLoader();
-      const loadSheet = (file: string, frames: number): THREE.Texture => {
-        const tex = loader.load(baseUrl + 'assets/characters/glooper/' + file);
+      const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5): PhotoAnim => {
+        const tex = loader.load(dir + file);
         tex.colorSpace = THREE.SRGBColorSpace;
-        tex.repeat.set(1 / frames, 1);
+        tex.repeat.set(1 / cols, 1 / rows);
         // No mipmaps so neighbouring frames in the sheet never bleed into each other.
         tex.generateMipmaps = false;
         tex.minFilter = THREE.LinearFilter;
-        return tex;
+        return { tex, frames, cols, rows, w, h, cx };
       };
-      const walkTex = loadSheet('walk.png', BattleScene.GLOOPER_WALK_FRAMES);
-      const chompTex = loadSheet('chomp.png', BattleScene.GLOOPER_CHOMP_FRAMES);
-      const deathTex = loadSheet('death.png', BattleScene.GLOOPER_DEATH_FRAMES);
-      const flipTex = loadSheet('backflip.png', BattleScene.GLOOPER_FLIP_FRAMES);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walkTex, transparent: true, alphaTest: 0.1 }));
-      sprite.center.set(0.5, 0); // pivot at his feet
-      sprite.scale.set(1.8, 1.8, 1);
+      let walk: PhotoAnim, chomp: PhotoAnim, death: PhotoAnim, flip: PhotoAnim, introSeq: number[];
+      if (isGlooper) {
+        walk = anim('walk.png', 10, 10, 1, 1.8, 1.8);
+        chomp = anim('chomp.png', 17, 17, 1, 1.8, 1.8);
+        // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
+        death = anim('death.png', 15, 15, 1, 1.8, 1.8);
+        // Backflip (double-tap jump): photos of him being flipped, with the hand removed.
+        flip = anim('backflip.png', 14, 14, 1, 1.8, 1.8);
+        // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.
+        introSeq = [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
+      } else {
+        // Sizes keep him 1.8 tall from behind in every sheet (each photo set was framed differently).
+        walk = anim('walk.png', 12, 12, 1, 1.325, 1.8, 0.513);
+        // Pops in, looks right at you up close, then turns around.
+        chomp = anim('intro.png', 25, 9, 3, 3.239, 1.851, 0.568);
+        // Looks up and sinks down out of sight (frame 17 is the empty slot: he's gone).
+        death = anim('death.png', 18, 13, 2, 2.133, 1.843, 0.493);
+        // Backflip with the sleeve removed.
+        flip = anim('flip.png', 11, 11, 1, 2.485, 2.355, 0.446);
+        introSeq = Array.from({ length: 25 }, (_, i) => i);
+      }
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walk.tex, transparent: true, alphaTest: 0.1 }));
+      sprite.center.set(walk.cx, 0); // pivot at his feet
+      sprite.scale.set(walk.w, walk.h, 1);
       root.add(sprite);
       // Soft round shadow so he sits on the ground instead of floating.
       const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(0.45, 20),
+        new THREE.CircleGeometry(isGlooper ? 0.45 : 0.4, 20),
         new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }),
       );
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.02;
       root.add(shadow);
-      this.glooper = { sprite, walkTex, chompTex, deathTex, flipTex, shadow, flipTime: 0, walkFrame: 0, walkTimer: 0, introTime: 0, dying: false, deathDone: false };
-    }
-
-    // Hoursey (the user's horse puppet) — a still photo sprite until his walk photos arrive.
-    if (this.selectedCharKey === 'char-hoursey') {
-      hips.visible = false;
-      const tex = new THREE.TextureLoader().load((import.meta.env?.BASE_URL ?? '/') + 'assets/characters/hoursey/stand.png');
-      tex.colorSpace = THREE.SRGBColorSpace;
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.1 }));
-      sprite.center.set(0.5, 0);
-      sprite.scale.set(1.9 * 174 / 297, 1.9, 1); // keep the photo's shape (174x297)
-      root.add(sprite);
-      const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(0.4, 20),
-        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }),
-      );
-      shadow.rotation.x = -Math.PI / 2;
-      shadow.position.y = 0.02;
-      root.add(shadow);
+      this.glooper = { sprite, walk, chomp, death, flip, introSeq, shadow, flipTime: 0, walkFrame: 0, walkTimer: 0, introTime: 0, dying: false, deathDone: false };
+      this.showPhotoFrame(walk, 0);
     }
 
     // Attach a 3rd-person AR rifle to the torso (chest level) — visible only when the player
@@ -7652,22 +7650,34 @@ export class BattleScene extends Phaser.Scene {
     return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey';
   }
 
-  // Play Glooper's chomp-and-turn-around intro (called when the fight starts).
+  // Play the photo character's intro (Glooper's chomp, Hoursey's close-up) when the fight starts.
   private startGlooperIntro(): void {
     if (this.glooper) this.glooper.introTime = 0.0001;
   }
 
-  // Glooper's sprite: intro chomp (until it ends or he starts moving) > walk > stand.
-  private updateGlooper(dt: number): void {
+  // Show one frame of a photo character's sheet on his sprite.
+  private showPhotoFrame(a: PhotoAnim, idx: number): void {
     const g = this.glooper;
     if (!g) return;
     const mat = g.sprite.material;
+    if (mat.map !== a.tex) {
+      mat.map = a.tex;
+      mat.needsUpdate = true;
+      g.sprite.scale.set(a.w, a.h, 1);
+      g.sprite.center.set(a.cx, 0);
+    }
+    a.tex.offset.set((idx % a.cols) / a.cols, 1 - (Math.floor(idx / a.cols) + 1) / a.rows);
+  }
+
+  // Photo character's sprite: backflip > intro (until it ends or he starts moving) > walk > stand.
+  private updateGlooper(dt: number): void {
+    const g = this.glooper;
+    if (!g) return;
     if (g.flipTime > 0) {
       g.flipTime += dt;
       const idx = Math.floor(g.flipTime * BattleScene.GLOOPER_FLIP_FPS);
-      if (idx < BattleScene.GLOOPER_FLIP_FRAMES) {
-        if (mat.map !== g.flipTex) { mat.map = g.flipTex; mat.needsUpdate = true; }
-        g.flipTex.offset.x = idx / BattleScene.GLOOPER_FLIP_FRAMES;
+      if (idx < g.flip.frames) {
+        this.showPhotoFrame(g.flip, idx);
         g.introTime = 0;
         return;
       }
@@ -7675,27 +7685,25 @@ export class BattleScene extends Phaser.Scene {
     }
     if (g.introTime > 0) {
       g.introTime += dt;
-      const seq = BattleScene.GLOOPER_INTRO_SEQ;
+      const seq = g.introSeq;
       const idx = Math.floor(g.introTime * BattleScene.GLOOPER_WALK_FPS); // same speed as his walk
       if (idx < seq.length && this.playerSpeed <= 0.3) {
-        if (mat.map !== g.chompTex) { mat.map = g.chompTex; mat.needsUpdate = true; }
-        g.chompTex.offset.x = seq[idx] / BattleScene.GLOOPER_CHOMP_FRAMES;
+        this.showPhotoFrame(g.chomp, seq[idx]);
         return;
       }
       g.introTime = 0;
     }
-    if (mat.map !== g.walkTex) { mat.map = g.walkTex; mat.needsUpdate = true; }
     if (this.playerSpeed > 0.3) {
       g.walkTimer += dt;
       if (g.walkTimer >= 1 / BattleScene.GLOOPER_WALK_FPS) {
         g.walkTimer = 0;
-        g.walkFrame = (g.walkFrame + 1) % BattleScene.GLOOPER_WALK_FRAMES;
+        g.walkFrame = (g.walkFrame + 1) % g.walk.frames;
       }
     } else {
       g.walkFrame = 0;
       g.walkTimer = 0;
     }
-    g.walkTex.offset.x = g.walkFrame / BattleScene.GLOOPER_WALK_FRAMES;
+    this.showPhotoFrame(g.walk, g.walkFrame);
   }
 
   // Consume one of the selected stackable item (pizza/cookie heals HP).
@@ -8708,17 +8716,14 @@ export class BattleScene extends Phaser.Scene {
   // Runs its own little render loop, then calls onDone.
   private playGlooperDeath(onDone: () => void): void {
     const g = this.glooper!;
-    const mat = g.sprite.material;
-    mat.map = g.deathTex;
-    mat.needsUpdate = true;
-    g.deathTex.offset.x = 0;
+    this.showPhotoFrame(g.death, 0);
     this.playerModel.visible = true;
     if (this.fpArms) this.fpArms.visible = false;
     // Camera a few steps in front of him, looking back at him.
     const p = this.playerModel.position;
     this.camera.position.set(p.x - Math.sin(this.lookAngle) * 2.6, p.y + 1.1, p.z - Math.cos(this.lookAngle) * 2.6);
     this.camera.lookAt(p.x, p.y + 0.6, p.z);
-    const n = BattleScene.GLOOPER_DEATH_FRAMES;
+    const n = g.death.frames;
     let t = 0;
     let last = performance.now();
     const step = () => {
@@ -8726,7 +8731,7 @@ export class BattleScene extends Phaser.Scene {
       t += Math.min((now - last) / 1000, 0.1);
       last = now;
       const idx = Math.min(Math.floor(t * BattleScene.GLOOPER_WALK_FPS), n - 1); // same speed as his walk
-      g.deathTex.offset.x = idx / n;
+      this.showPhotoFrame(g.death, idx);
       g.shadow.visible = idx < n - 1; // he's gone on the last frame
       this.threeRenderer.render(this.scene3d, this.camera);
       if (idx >= n - 1) {
