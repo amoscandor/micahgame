@@ -4064,10 +4064,11 @@ export class BattleScene extends Phaser.Scene {
     this.pRightShin = rightShin;
 
     // Glooper / Hoursey — swap the procedural body for their stop-motion photo sprite.
-    if (this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey') {
+    if (this.isPhotoChar()) {
       hips.visible = false;
       const isGlooper = this.selectedCharKey === 'char-glooper';
-      const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + (isGlooper ? 'glooper/' : 'hoursey/');
+      const isBob = this.selectedCharKey === 'char-bob';
+      const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + this.selectedCharKey.replace('char-', '') + '/';
       const loader = new THREE.TextureLoader();
       const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5, cy = 0): PhotoAnim => {
         const tex = loader.load(dir + file);
@@ -4102,6 +4103,11 @@ export class BattleScene extends Phaser.Scene {
         introSeq = isEvolved('char-glooper')
           ? [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
           : [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
+      } else if (isBob) {
+        // Bob (yellow clay head): one still photo until his animation photos arrive.
+        const still = (): PhotoAnim => anim('stand.png', 1, 1, 1, 1.27, 1.4);
+        walk = still(); chomp = still(); death = still(); flip = still();
+        introSeq = [0];
       } else {
         // Sizes keep him 1.8 tall from behind in every sheet (each photo set was framed differently).
         walk = anim('walk.png', 12, 12, 1, 1.325, 1.8, 0.513);
@@ -7673,7 +7679,7 @@ export class BattleScene extends Phaser.Scene {
 
   // Characters made from the user's photos (no block body, no hands).
   private isPhotoChar(): boolean {
-    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey';
+    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob';
   }
 
   // Play the photo character's intro (Glooper's chomp, Hoursey's close-up) when the fight starts.

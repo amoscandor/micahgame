@@ -12,11 +12,12 @@ export interface CharacterData {
 
 // Only the user's own characters are playable (they asked to remove everyone else).
 // Ultra Glooper / Ultra Hoursey are these two after they evolve (see evolveStore).
-const PLAYABLE = new Set(['char-glooper', 'char-hoursey']);
+const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob']);
 
 export const CHARACTERS: CharacterData[] = [
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
   { key: 'char-hoursey', name: 'Hoursey', gender: 'boy' },
+  { key: 'char-bob', name: 'Bob', gender: 'boy' },
 ];
 
 export class CharacterSelectScene extends Phaser.Scene {
