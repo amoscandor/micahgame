@@ -58,7 +58,8 @@ export const CHAR_VISUALS: { shirt: number; skin: number; pants: number; hair: n
 
 // One stop-motion animation packed in a sprite sheet (a grid of frames, left to right,
 // top to bottom). w/h is the sprite size in the world, cx where his middle is (0..1).
-type PhotoAnim = { tex: THREE.Texture; frames: number; cols: number; rows: number; w: number; h: number; cx: number };
+// cy: how far up the frame his feet are (0 = the very bottom).
+type PhotoAnim = { tex: THREE.Texture; frames: number; cols: number; rows: number; w: number; h: number; cx: number; cy: number };
 
 export class BattleScene extends Phaser.Scene {
   private threeRenderer!: THREE.WebGLRenderer;
@@ -4067,14 +4068,14 @@ export class BattleScene extends Phaser.Scene {
       const isGlooper = this.selectedCharKey === 'char-glooper';
       const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + (isGlooper ? 'glooper/' : 'hoursey/');
       const loader = new THREE.TextureLoader();
-      const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5): PhotoAnim => {
+      const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5, cy = 0): PhotoAnim => {
         const tex = loader.load(dir + file);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.repeat.set(1 / cols, 1 / rows);
         // No mipmaps so neighbouring frames in the sheet never bleed into each other.
         tex.generateMipmaps = false;
         tex.minFilter = THREE.LinearFilter;
-        return { tex, frames, cols, rows, w, h, cx };
+        return { tex, frames, cols, rows, w, h, cx, cy };
       };
       let walk: PhotoAnim, chomp: PhotoAnim, death: PhotoAnim, flip: PhotoAnim, introSeq: number[];
       if (isGlooper) {
@@ -4082,7 +4083,10 @@ export class BattleScene extends Phaser.Scene {
           // Ultra Glooper (evolved): his own bigger walk, filmed from behind.
           ? anim('ultra_walk.png', 10, 10, 1, 1.72, 2.08)
           : anim('walk.png', 10, 10, 1, 1.8, 1.8);
-        chomp = anim('chomp.png', 17, 17, 1, 1.8, 1.8);
+        chomp = isEvolved('char-glooper')
+          // Ultra Glooper's start: the close-up end of his evolving (giant toothy mouth opens and closes).
+          ? anim('evolve.png', 26, 17, 2, 1.861, 2.01, 0.47, 0.05)
+          : anim('chomp.png', 17, 17, 1, 1.8, 1.8);
         // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
         death = isEvolved('char-glooper')
           // Ultra Glooper: squished flat, melts, shrinks to a ball, gone (last 2 frames empty).
@@ -4094,7 +4098,9 @@ export class BattleScene extends Phaser.Scene {
           ? anim('ultra_backflip.png', 16, 16, 1, 1.98, 1.98)
           : anim('backflip.png', 14, 14, 1, 1.8, 1.8);
         // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.
-        introSeq = [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
+        introSeq = isEvolved('char-glooper')
+          ? [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
+          : [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
       } else {
         // Sizes keep him 1.8 tall from behind in every sheet (each photo set was framed differently).
         walk = anim('walk.png', 12, 12, 1, 1.325, 1.8, 0.513);
@@ -7678,7 +7684,7 @@ export class BattleScene extends Phaser.Scene {
       mat.map = a.tex;
       mat.needsUpdate = true;
       g.sprite.scale.set(a.w, a.h, 1);
-      g.sprite.center.set(a.cx, 0);
+      g.sprite.center.set(a.cx, a.cy);
     }
     a.tex.offset.set((idx % a.cols) / a.cols, 1 - (Math.floor(idx / a.cols) + 1) / a.rows);
   }
