@@ -4084,7 +4084,10 @@ export class BattleScene extends Phaser.Scene {
           : anim('walk.png', 10, 10, 1, 1.8, 1.8);
         chomp = anim('chomp.png', 17, 17, 1, 1.8, 1.8);
         // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
-        death = anim('death.png', 15, 15, 1, 1.8, 1.8);
+        death = isEvolved('char-glooper')
+          // Ultra Glooper: squished flat, melts, shrinks to a ball, gone (last 2 frames empty).
+          ? anim('ultra_death.png', 15, 15, 1, 1.604, 1.937, 0.441)
+          : anim('death.png', 15, 15, 1, 1.8, 1.8);
         // Backflip (double-tap jump): photos of him being flipped, with the hand removed.
         flip = anim('backflip.png', 14, 14, 1, 1.8, 1.8);
         // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.

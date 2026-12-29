@@ -31,6 +31,16 @@ export function evolveCharacter(charKey: string): boolean {
   return true;
 }
 
+// Ultra characters that have their own picture on character select (texture keys from BootScene).
+const ULTRA_PORTRAITS: Record<string, string> = {
+  'char-glooper': 'char-glooper-ultra',
+};
+
+// Which picture to show for a character: its Ultra picture once evolved, if it has one.
+export function portraitKey(charKey: string): string {
+  return isEvolved(charKey) && ULTRA_PORTRAITS[charKey] ? ULTRA_PORTRAITS[charKey] : charKey;
+}
+
 export function ultraName(name: string): string {
   return 'Ultra ' + name;
 }

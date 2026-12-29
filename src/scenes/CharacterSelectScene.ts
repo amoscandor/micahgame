@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.config';
 import { addCoins, getCoins } from '../utils/coinStore';
-import { EVOLVE_COST, isEvolved, evolveCharacter, ultraName } from '../utils/evolveStore';
+import { EVOLVE_COST, isEvolved, evolveCharacter, ultraName, portraitKey } from '../utils/evolveStore';
 import { showGuide, hideGuide } from '../utils/guide';
 
 export interface CharacterData {
@@ -48,6 +48,7 @@ export class CharacterSelectScene extends Phaser.Scene {
   private ultraBadge!: Phaser.GameObjects.Text;
   private coinLabel!: Phaser.GameObjects.Text;
   private gridStars: Phaser.GameObjects.Text[] = [];
+  private gridImages: Phaser.GameObjects.Image[] = [];
   private gpPrev: Record<string, boolean> = {};
   private gpAxPrev: Record<string, number> = {};
   private onPlayConfirm?: () => void;
@@ -155,7 +156,7 @@ export class CharacterSelectScene extends Phaser.Scene {
       card.fillRoundedRect(x - 13, y - 13, 26, 40, 3);
 
       // Character sprite
-      this.add.image(x, y, c.key).setDisplaySize(22, 22);
+      this.gridImages[i] = this.add.image(x, y, portraitKey(c.key)).setDisplaySize(22, 22);
 
       // Name
       this.add.text(x, y + 17, c.name, {
@@ -500,6 +501,7 @@ export class CharacterSelectScene extends Phaser.Scene {
     }
     this.tweens.add({ targets: this.bigPreview, scale: this.bigPreview.scale * 1.25, duration: 250, yoyo: true });
     this.gridStars[this.selectedIndex]?.setVisible(true);
+    this.gridImages[this.selectedIndex]?.setTexture(portraitKey(CHARACTERS[this.selectedIndex].key)).setDisplaySize(22, 22);
     this.updateSelection();
   }
 
@@ -524,7 +526,7 @@ export class CharacterSelectScene extends Phaser.Scene {
     this.selectionBorder.strokeRoundedRect(x - 14, y - 14, 28, 42, 4);
 
     // Update preview
-    this.bigPreview.setTexture(selected.key);
+    this.bigPreview.setTexture(portraitKey(selected.key));
     this.bigPreview.setDisplaySize(120, 120);
     const ultra = isEvolved(selected.key);
     this.bigName.setText(ultra ? ultraName(selected.name) : selected.name);
