@@ -153,6 +153,7 @@ export class BattleScene extends Phaser.Scene {
     deathDone: boolean;
   };
   private static GLOOPER_WALK_FRAMES = 10;
+  private static GLOOPER_WALK_FPS = 14; // waddle speed (photos per second)
   private static GLOOPER_CHOMP_FRAMES = 17;
   // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
   private static GLOOPER_DEATH_FRAMES = 15;
@@ -7416,7 +7417,7 @@ export class BattleScene extends Phaser.Scene {
     if (mat.map !== g.walkTex) { mat.map = g.walkTex; mat.needsUpdate = true; }
     if (this.playerSpeed > 0.3) {
       g.walkTimer += dt;
-      if (g.walkTimer >= 1 / 9) {
+      if (g.walkTimer >= 1 / BattleScene.GLOOPER_WALK_FPS) {
         g.walkTimer = 0;
         g.walkFrame = (g.walkFrame + 1) % BattleScene.GLOOPER_WALK_FRAMES;
       }
