@@ -1197,10 +1197,12 @@ export class BattleScene extends Phaser.Scene {
       this.playerPos.set(lx, this.getTerrainHeight(lx, lz), lz);
       if (this.playerModel) this.playerModel.position.set(lx, this.getTerrainHeight(lx, lz), lz);
       this.startGameLoop();
+      this.spawnCompassesNearPlayer();
     } else {
       // Show map screen — player picks landing spot
       this.showMapScreen(() => {
         this.startGameLoop();
+        this.spawnCompassesNearPlayer();
         this.startGlooperIntro();
       });
     }
@@ -5054,7 +5056,7 @@ export class BattleScene extends Phaser.Scene {
   // around the face's up axis; red end points along the face's local -Z when rotation.y = 0.
   private buildCompassModel(r: number): { group: THREE.Group; needle: THREE.Group } {
     const group = new THREE.Group();
-    const gold = new THREE.MeshStandardMaterial({ color: 0xd8a830, roughness: 0.35, metalness: 0.8, emissive: 0x553300, emissiveIntensity: 0.35 });
+    const gold = new THREE.MeshStandardMaterial({ color: 0xe8b840, roughness: 0.4, metalness: 0.3, emissive: 0x664400, emissiveIntensity: 0.5 });
     const h = r * 0.28;
     const caseMesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 28), gold);
     caseMesh.castShadow = true;
@@ -5092,21 +5094,59 @@ export class BattleScene extends Phaser.Scene {
   // Compasses lying around every world. Pick one up, select it, and its needle
   // points to the nearest bot.
   private createCompasses(): void {
-    for (let i = 0; i < 70; i++) {
-      const { group } = this.buildCompassModel(0.3);
-      group.rotation.set(0.25, Math.random() * Math.PI * 2, 0);
-      group.children.forEach(c => { c.position.y += 0.06; });
+    for (let i = 0; i < 200; i++) {
       const x = (Math.random() - 0.5) * 900;
       const z = (Math.random() - 0.5) * 900;
       if (this.isOnRoad(x, z)) continue;
-      group.position.set(x, this.getTerrainHeight(x, z) + 0.05, z);
-      this.scene3d.add(group);
-      this.compassPickups.push({ group, picked: false });
+      this.addCompassPickup(x, z);
+    }
+  }
+
+  // A big floating compass standing on its edge, with a glowing ring so it's easy to spot.
+  private addCompassPickup(x: number, z: number): void {
+    const group = new THREE.Group();
+    const { group: model } = this.buildCompassModel(0.5);
+    model.rotation.x = Math.PI / 2; // stand it up so you see the face from the side
+    model.position.y = 1.0;
+    group.add(model);
+    // Second face + needle on the back, so it looks like a compass while it spins.
+    const { group: back } = this.buildCompassModel(0.5);
+    back.rotation.x = Math.PI;
+    model.add(back);
+    const glow = new THREE.Mesh(
+      new THREE.RingGeometry(0.55, 0.85, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffdd44, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.y = 0.05;
+    group.add(glow);
+    group.position.set(x, this.getTerrainHeight(x, z), z);
+    group.userData.spin = Math.random() * Math.PI * 2;
+    this.scene3d.add(group);
+    this.compassPickups.push({ group, picked: false });
+  }
+
+  // Drop a few compasses right around where the player lands, so they're easy to find.
+  private spawnCompassesNearPlayer(): void {
+    const px = this.playerPos.x, pz = this.playerPos.z;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2 + 0.4;
+      const d = 6 + i * 3;
+      this.addCompassPickup(px + Math.sin(a) * d, pz + Math.cos(a) * d);
     }
   }
 
   // Turn every held compass needle toward the nearest living bot, and show how far it is.
   private updateCompass(): void {
+    // Ground compasses slowly spin and bob so they catch your eye.
+    const t = performance.now() / 1000;
+    for (const c of this.compassPickups) {
+      if (c.picked) continue;
+      const m = c.group.children[0];
+      m.rotation.z = 0;
+      c.group.rotation.y = c.group.userData.spin + t * 1.5;
+      m.position.y = 1.0 + Math.sin(t * 2 + c.group.userData.spin) * 0.15;
+    }
     if (this.playerGun !== 'Compass') { this.compassDistShown = -1; return; }
     const px = this.playerPos.x, pz = this.playerPos.z;
     let best: THREE.Vector3 | null = null;
