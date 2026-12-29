@@ -1,6 +1,7 @@
-// The game guide, Oper (Glooper's brother): the user's clay character walks in (stop-motion frames), then explains the
-// game out loud with the browser's built-in voice (speechSynthesis — free, no account), with a
-// speech bubble and a talking mouth. Shown on the character-select screen the first time.
+// The game guide, Oper (Glooper's brother): the user's clay character walks in (stop-motion
+// frames), then explains the game out loud in the user's own recorded voice (assets/guide/voice),
+// with a speech bubble and a talking mouth. If a recording can't load, the browser's built-in
+// voice (speechSynthesis) reads the line instead. Shown on character select the first time.
 
 const BASE = (import.meta.env?.BASE_URL ?? '/') + 'assets/guide/';
 const INTRO_FRAMES = 15;
@@ -11,20 +12,21 @@ export interface GuideHandle {
   destroy(): void;
 }
 
-function lines(): string[] {
+// Each line, and which recording (line-N.m4a) says it.
+function lines(): { text: string; clip: number }[] {
   const touch = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
   const controls = touch
     ? 'Use the joystick on the left to move, and drag on the right side of the screen to look around. Tap FIRE to shoot and JUMP to jump. Tap JUMP twice fast to do a backflip!'
     : 'Use the arrow keys to move and the mouse to look around. Press W to shoot and Q to jump. Press Q twice fast to do a backflip!';
   return [
-    "Hi! I'm Oper, Glooper's brother! Welcome to Fighting Wars! I will show you how to play.",
-    'First, pick your character. Tap one you like, then press PLAY.',
-    'Next you will see a map. Tap where you want to land.',
-    controls,
-    'Walk over guns to pick them up. They go in your hotbar at the bottom of the screen. Tap a slot to switch.',
-    'If you get hurt, find a Cool Guys Pizza box and eat it to get health back!',
-    'Grab a gold compass. Its red needle points to the nearest bot.',
-    'All the bots will try to fight you. Beat them all to win! Good luck!',
+    { text: "Hi! I'm Oper, Glooper's brother! Welcome to Fighting Wars! I will show you how to play.", clip: 1 },
+    { text: 'First, pick your character. Tap one you like, then press PLAY.', clip: 2 },
+    { text: 'Next you will see a map. Tap where you want to land.', clip: 3 },
+    { text: controls, clip: touch ? 4 : 5 },
+    { text: 'Walk over guns to pick them up. They go in your hotbar at the bottom of the screen. Tap a slot to switch.', clip: 6 },
+    { text: 'If you get hurt, find a Cool Guys Pizza box and eat it to get health back!', clip: 7 },
+    { text: 'Grab a gold compass. Its red needle points to the nearest bot.', clip: 8 },
+    { text: 'All the bots will try to fight you. Beat them all to win! Good luck!', clip: 9 },
   ];
 }
 
@@ -49,6 +51,15 @@ export function showGuide(force = false): GuideHandle | null {
   const openSrc = BASE + 'talk-open.webp';
   const closedSrc = BASE + 'talk-closed.webp';
   [...srcs, openSrc, closedSrc].forEach(s => { const im = new Image(); im.src = s; });
+  // His voice: the user's own recordings, one per line.
+  const clips = new Map<number, HTMLAudioElement>();
+  for (const l of script) {
+    const a = new Audio(`${BASE}voice/line-${l.clip}.m4a`);
+    a.preload = 'auto';
+    clips.set(l.clip, a);
+  }
+  let playing: HTMLAudioElement | null = null;
+  const stopClip = () => { if (playing) { playing.pause(); playing.currentTime = 0; } playing = null; };
 
   const root = document.createElement('div');
   root.id = 'fw-guide';
@@ -113,7 +124,7 @@ export function showGuide(force = false): GuideHandle | null {
   synth?.getVoices(); // voices load in the background on some browsers
   if (synth) synth.onvoiceschanged = () => { chosen = undefined; };
 
-  const speak = (s: string) => {
+  const speakRobot = (s: string) => {
     if (!synth) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(s);
@@ -124,24 +135,38 @@ export function showGuide(force = false): GuideHandle | null {
     synth.speak(u);
   };
 
-  // Is he talking right now? Once the voice has started, exactly while it speaks. If the
-  // device has no voice (or it was blocked), for about as long as reading the line takes.
+  // Say a line: play the recording; if it can't load, the built-in voice reads it.
+  // (If the browser blocks sound until a tap, the 🔊 button plays it.)
+  const speak = (i: number) => {
+    stopClip();
+    synth?.cancel();
+    const a = clips.get(script[i].clip);
+    if (!a || a.error) { speakRobot(script[i].text); return; }
+    playing = a;
+    a.currentTime = 0;
+    a.onerror = () => { if (playing === a && lineIdx === i) { playing = null; speakRobot(script[i].text); } };
+    a.play().catch(() => { /* blocked until a tap — the text is still in the bubble */ });
+  };
+
+  // Is he talking right now? While his recording (or the built-in voice) plays. If nothing
+  // could play, for about as long as reading the line takes, so his mouth still moves.
   let spokeOnce = false;
   const isTalking = () => {
     if (lineIdx < 0) return false;
+    if (playing && !playing.paused && !playing.ended) return true;
     if (synth?.speaking) return true;
     if (spokeOnce) return false;
-    return Date.now() - lineStart < 600 + script[lineIdx].length * 55;
+    return Date.now() - lineStart < 600 + script[lineIdx].text.length * 55;
   };
 
   const showLine = (i: number) => {
     lineIdx = i;
     lineStart = Date.now();
     spokeOnce = false;
-    text.textContent = script[i];
+    text.textContent = script[i].text;
     nextBtn.textContent = i === script.length - 1 ? "Let's go!" : 'Next ▶';
     bubble.style.display = 'block';
-    speak(script[i]);
+    speak(i);
   };
 
   const finish = () => {
@@ -170,7 +195,7 @@ export function showGuide(force = false): GuideHandle | null {
   // Flap the mouth while he talks.
   talkTimer = window.setInterval(() => {
     if (destroyed || introTimer) return;
-    if (synth?.speaking) spokeOnce = true;
+    if (synth?.speaking || (playing && !playing.paused)) spokeOnce = true;
     const talking = isTalking();
     mouthOpen = talking ? !mouthOpen : false;
     img.src = mouthOpen ? openSrc : closedSrc;
@@ -183,6 +208,7 @@ export function showGuide(force = false): GuideHandle | null {
       if (introTimer) window.clearInterval(introTimer);
       window.clearInterval(talkTimer);
       synth?.cancel();
+      stopClip();
       root.remove();
       if (current === handle) current = null;
     },
