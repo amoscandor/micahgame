@@ -10,29 +10,11 @@ export interface CharacterData {
   gender: 'boy' | 'girl';
 }
 
+// Only the user's own characters are playable (they asked to remove everyone else).
+// Ultra Glooper / Ultra Hoursey are these two after they evolve (see evolveStore).
+const PLAYABLE = new Set(['char-glooper', 'char-hoursey']);
+
 export const CHARACTERS: CharacterData[] = [
-  // Boys
-  { key: 'char-0', name: 'Jake', gender: 'boy' },
-  { key: 'char-1', name: 'Marcus', gender: 'boy' },
-  { key: 'char-2', name: 'Tyler', gender: 'boy' },
-  { key: 'char-3', name: 'DeShawn', gender: 'boy' },
-  { key: 'char-4', name: 'Ethan', gender: 'boy' },
-  { key: 'char-5', name: 'Carlos', gender: 'boy' },
-  { key: 'char-6', name: 'Ryan', gender: 'boy' },
-  { key: 'char-7', name: 'Tyrone', gender: 'boy' },
-  { key: 'char-8', name: 'Noah', gender: 'boy' },
-  { key: 'char-9', name: 'Andre', gender: 'boy' },
-  // Girls
-  { key: 'char-10', name: 'Mia', gender: 'girl' },
-  { key: 'char-11', name: 'Luna', gender: 'girl' },
-  { key: 'char-12', name: 'Zoe', gender: 'girl' },
-  { key: 'char-13', name: 'Aaliyah', gender: 'girl' },
-  { key: 'char-14', name: 'Bella', gender: 'girl' },
-  { key: 'char-15', name: 'Ivy', gender: 'girl' },
-  { key: 'char-16', name: 'Jade', gender: 'girl' },
-  { key: 'char-17', name: 'Scarlett', gender: 'girl' },
-  { key: 'char-18', name: 'Aria', gender: 'girl' },
-  { key: 'char-19', name: 'Roxy', gender: 'girl' },
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
   { key: 'char-hoursey', name: 'Hoursey', gender: 'boy' },
 ];
@@ -113,6 +95,12 @@ export class CharacterSelectScene extends Phaser.Scene {
       // Add to start of character list
       CHARACTERS.unshift({ key: drawnKey, name: drawnName, gender: 'boy' });
     }
+
+    // Keep only the playable characters (drops drawn skins, made and bought characters).
+    for (let i = CHARACTERS.length - 1; i >= 0; i--) {
+      if (!PLAYABLE.has(CHARACTERS[i].key)) CHARACTERS.splice(i, 1);
+    }
+    if (this.selectedIndex >= CHARACTERS.length) this.selectedIndex = 0;
 
     // Forest background with dark overlay
     this.add.image(GAME_WIDTH / 2, GAME_HEIGHT / 2, 'forest-bg')
