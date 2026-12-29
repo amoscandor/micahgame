@@ -168,6 +168,7 @@ export class BattleScene extends Phaser.Scene {
   };
   private static GLOOPER_WALK_FPS = 11; // waddle speed (photos per second)
   private static GLOOPER_FLIP_FPS = 14;
+  private static ULTRA_GLOOPER_SCALE = 1.4; // Ultra Glooper is this much bigger than his photo size
   private pLeftThigh!: THREE.Group; private pLeftShin!: THREE.Group;
   private pRightThigh!: THREE.Group; private pRightShin!: THREE.Group;
 
@@ -4112,13 +4113,18 @@ export class BattleScene extends Phaser.Scene {
         flip = anim('flip.png', 11, 11, 1, 2.485, 2.355, 0.446);
         introSeq = Array.from({ length: 25 }, (_, i) => i);
       }
+      // Ultra Glooper towers over normal Glooper (the user asked for him taller).
+      const ultraGlooper = isGlooper && isEvolved('char-glooper');
+      if (ultraGlooper) {
+        for (const a of [walk, chomp, death, flip]) { a.w *= BattleScene.ULTRA_GLOOPER_SCALE; a.h *= BattleScene.ULTRA_GLOOPER_SCALE; }
+      }
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walk.tex, transparent: true, alphaTest: 0.1 }));
       sprite.center.set(walk.cx, 0); // pivot at his feet
       sprite.scale.set(walk.w, walk.h, 1);
       root.add(sprite);
       // Soft round shadow so he sits on the ground instead of floating.
       const shadow = new THREE.Mesh(
-        new THREE.CircleGeometry(isGlooper ? 0.45 : 0.4, 20),
+        new THREE.CircleGeometry(ultraGlooper ? 0.6 : isGlooper ? 0.45 : 0.4, 20),
         new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }),
       );
       shadow.rotation.x = -Math.PI / 2;
