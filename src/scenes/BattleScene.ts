@@ -7406,7 +7406,7 @@ export class BattleScene extends Phaser.Scene {
     if (g.introTime > 0) {
       g.introTime += dt;
       const seq = BattleScene.GLOOPER_INTRO_SEQ;
-      const idx = Math.floor(g.introTime * 7);
+      const idx = Math.floor(g.introTime * BattleScene.GLOOPER_WALK_FPS); // same speed as his walk
       if (idx < seq.length && this.playerSpeed <= 0.3) {
         if (mat.map !== g.chompTex) { mat.map = g.chompTex; mat.needsUpdate = true; }
         g.chompTex.offset.x = seq[idx] / BattleScene.GLOOPER_CHOMP_FRAMES;
