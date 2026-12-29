@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.config';
 import { addCoins, getCoins } from '../utils/coinStore';
-import { EVOLVE_COST, isEvolved, evolveCharacter, ultraName, portraitKey } from '../utils/evolveStore';
+import { EVOLVE_COST, isEvolved, evolveCharacter, ultraName, evolvedTitle, portraitKey } from '../utils/evolveStore';
 import { showGuide, hideGuide } from '../utils/guide';
 
 export interface CharacterData {
@@ -11,7 +11,7 @@ export interface CharacterData {
 }
 
 // Only the user's own characters are playable (they asked to remove everyone else).
-// Ultra Glooper / Ultra Hoursey are these two after they evolve (see evolveStore).
+// Ultra Glooper / Ultra Hoursey / Mega Bob are these after they evolve (see evolveStore).
 const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob']);
 
 export const CHARACTERS: CharacterData[] = [
@@ -382,7 +382,7 @@ export class CharacterSelectScene extends Phaser.Scene {
       this.time.delayedCall(400, () => {
         this.scene.start('BattleScene', {
           characterKey: selected.key,
-          characterName: isEvolved(selected.key) ? ultraName(selected.name) : selected.name,
+          characterName: isEvolved(selected.key) ? ultraName(selected.name, selected.key) : selected.name,
           mode: 'players-first',
           opponent: 'bots',
         });
@@ -452,7 +452,7 @@ export class CharacterSelectScene extends Phaser.Scene {
           if (f < film.frames) { spr.setFrame(f); return; }
           if (f < film.frames + 14) return; // hold the last pose for a moment
           timer.remove();
-          title.setText(`${ultraName(name).toUpperCase()}!`);
+          title.setText(`${ultraName(name, charKey).toUpperCase()}!`);
           this.time.delayedCall(700, () => { spr.destroy(); title.destroy(); blocker.destroy(); onDone(); });
         },
       });
@@ -505,8 +505,9 @@ export class CharacterSelectScene extends Phaser.Scene {
     this.bigPreview.setTexture(portraitKey(selected.key));
     this.bigPreview.setDisplaySize(120, 120);
     const ultra = isEvolved(selected.key);
-    this.bigName.setText(ultra ? ultraName(selected.name) : selected.name);
+    this.bigName.setText(ultra ? ultraName(selected.name, selected.key) : selected.name);
     this.bigName.setColor(ultra ? '#ffd700' : '#ffffff');
+    this.ultraBadge.setText(`\u2605 ${evolvedTitle(selected.key).toUpperCase()} \u2605`);
     this.ultraBadge.setVisible(ultra);
     this.evolveBtn.setVisible(!ultra);
     this.coinLabel.setText(ultra ? '+50 health, double damage!' : `You have ${getCoins()} coins`);
