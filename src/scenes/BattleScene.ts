@@ -4109,9 +4109,10 @@ export class BattleScene extends Phaser.Scene {
         // Sized so her back view (last frame, 0.621 of the sheet height) is 0.92 tall.
         chomp = anim('intro.png', 11, 6, 2, 1.59, 1.48);
         introSeq = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10];
-        // Until her walk photos arrive: her back (last start frame) for walking and backflip,
+        // Walk: wiggles along, seen from behind (about 0.92 tall, same as her back view).
+        walk = anim('walk.png', 8, 8, 1, 1.6, 1.08);
+        // Until those photos arrive: her back (last start frame) for the backflip,
         // her front photo for death (the death camera looks at her face).
-        walk = anim('back.png', 1, 1, 1, 1.59, 1.48);
         flip = anim('back.png', 1, 1, 1, 1.59, 1.48);
         death = anim('stand.png', 1, 1, 1, 1.6, 0.92);
       } else if (isBob) {
