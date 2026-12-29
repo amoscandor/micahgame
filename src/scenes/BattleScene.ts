@@ -4105,10 +4105,15 @@ export class BattleScene extends Phaser.Scene {
           ? [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
           : [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
       } else if (isSuly) {
-        // Suly (pink clay head, purple face): one still photo until her animation photos arrive.
-        const still = (): PhotoAnim => anim('stand.png', 1, 1, 1, 1.6, 0.92);
-        walk = still(); chomp = still(); death = still(); flip = still();
-        introSeq = [0];
+        // Suly (pink clay head, purple face). Start: looks at you, then turns to show her back.
+        // Sized so her back view (last frame, 0.621 of the sheet height) is 0.92 tall.
+        chomp = anim('intro.png', 11, 6, 2, 1.59, 1.48);
+        introSeq = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10];
+        // Until her walk photos arrive: her back (last start frame) for walking and backflip,
+        // her front photo for death (the death camera looks at her face).
+        walk = anim('back.png', 1, 1, 1, 1.59, 1.48);
+        flip = anim('back.png', 1, 1, 1, 1.59, 1.48);
+        death = anim('stand.png', 1, 1, 1, 1.6, 0.92);
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
