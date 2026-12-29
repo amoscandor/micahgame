@@ -85,20 +85,42 @@ export function showGuide(force = false): GuideHandle | null {
   root.appendChild(bubble);
   document.body.appendChild(root);
 
+  // Oper's voice: a smooth boy-sounding voice. Phones and computers have different voices,
+  // so try the nicest male English voices first (iPhone/Mac: Aaron, Reed, Eddy...; Edge:
+  // the "Natural" ones; Chrome: Google UK English Male). Never the silly novelty voices.
+  const NICE_BOY_VOICES = [
+    'Aaron', 'Evan', 'Nathan', 'Tom', 'Reed', 'Eddy', 'Rocko', 'Alex', 'Arthur', 'Daniel', 'Gordon', 'Oliver',
+    'Microsoft Guy', 'Microsoft Andrew', 'Microsoft Brian', 'Microsoft Christopher', 'Microsoft Eric',
+    'Google UK English Male', 'Microsoft David', 'Microsoft Mark', 'Rishi',
+  ];
+  const NOVELTY = /Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Wobble|Fred|Good News|Jester|Junior|Organ|Superstar|Ralph|Trinoids|Whisper|Zarvox|Deranged|Hysterical|Pipe|Grandpa|Grandma/i;
+  let chosen: SpeechSynthesisVoice | undefined;
   const pickVoice = (): SpeechSynthesisVoice | undefined => {
-    const vs = synth?.getVoices() ?? [];
-    return vs.find(v => /en[-_]US/i.test(v.lang) && /Samantha|Google US|Aaron|Alex/i.test(v.name))
-      ?? vs.find(v => /^en/i.test(v.lang));
+    if (chosen) return chosen;
+    const vs = (synth?.getVoices() ?? []).filter(v => /^en/i.test(v.lang) && !NOVELTY.test(v.name));
+    if (!vs.length) return undefined;
+    const score = (v: SpeechSynthesisVoice) => {
+      const i = NICE_BOY_VOICES.findIndex(n => v.name.startsWith(n));
+      let sc = i < 0 ? 0 : 100 - i;
+      if (/Natural|Premium|Enhanced|Neural/i.test(v.name)) sc += 30; // the smoothest versions
+      if (/en[-_]US/i.test(v.lang)) sc += 5;
+      return sc;
+    };
+    const best = [...vs].sort((a, b) => score(b) - score(a))[0];
+    if (score(best) > 0) chosen = best;
+    return best;
   };
+  synth?.getVoices(); // voices load in the background on some browsers
+  if (synth) synth.onvoiceschanged = () => { chosen = undefined; };
 
   const speak = (s: string) => {
     if (!synth) return;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(s);
     const v = pickVoice();
-    if (v) u.voice = v;
-    u.rate = 1.0;
-    u.pitch = 1.3; // a little higher — he's a small clay guy
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = 0.95;  // a touch slower sounds smoother
+    u.pitch = 1.2;  // a bit higher so he sounds like a boy, not a grown-up
     synth.speak(u);
   };
 
