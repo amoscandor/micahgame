@@ -10,6 +10,7 @@ import { getControls, DEFAULT_GAMEPAD, DEFAULT_KEYBOARD, type ControlScheme } fr
 import { ARMOR_ITEMS, getEquippedArmor } from './ArmorShopScene';
 import { getEquippedPets } from './PetShopScene';
 import { stopMenuMusic } from '../utils/menuMusic';
+import { isEvolved, ULTRA_HP_BONUS, ULTRA_DAMAGE } from '../utils/evolveStore';
 
 // Shared geometries/materials so we don't allocate per-bullet/per-particle (huge GC win).
 const PLAYER_BULLET_GEO = new THREE.SphereGeometry(0.15, 6, 6);
@@ -85,6 +86,7 @@ export class BattleScene extends Phaser.Scene {
   private backflipPhase = 0;
   private playerHP = 100;
   private playerMaxHP = 100;
+  private playerDamage = 1; // per bullet; evolved (Ultra) characters hit twice as hard
   private coinsEarned = 0;
   private carBtn: HTMLDivElement | null = null;
   private playerGun = 'None';
@@ -334,8 +336,11 @@ export class BattleScene extends Phaser.Scene {
       const item = ARMOR_ITEMS.find(a => a.id === id);
       if (item) armorBonus += item.protection;
     }
-    this.playerMaxHP = 100 + armorBonus;
+    // Evolved (Ultra) characters: more health and double damage.
+    const ultra = isEvolved(this.selectedCharKey);
+    this.playerMaxHP = 100 + armorBonus + (ultra ? ULTRA_HP_BONUS : 0);
     this.playerHP = this.playerMaxHP;
+    this.playerDamage = ultra ? ULTRA_DAMAGE : 1;
     this.playerGun = 'None';
     this.playerAmmo = 0;
     this.ammoPickups = [];
@@ -4073,7 +4078,10 @@ export class BattleScene extends Phaser.Scene {
       };
       let walk: PhotoAnim, chomp: PhotoAnim, death: PhotoAnim, flip: PhotoAnim, introSeq: number[];
       if (isGlooper) {
-        walk = anim('walk.png', 10, 10, 1, 1.8, 1.8);
+        walk = isEvolved('char-glooper')
+          // Ultra Glooper (evolved): his own bigger walk, filmed from behind.
+          ? anim('ultra_walk.png', 10, 10, 1, 1.72, 2.08)
+          : anim('walk.png', 10, 10, 1, 1.8, 1.8);
         chomp = anim('chomp.png', 17, 17, 1, 1.8, 1.8);
         // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
         death = anim('death.png', 15, 15, 1, 1.8, 1.8);
@@ -8090,7 +8098,7 @@ export class BattleScene extends Phaser.Scene {
           const dx = b.mesh.position.x - npc.mesh.position.x;
           const dz = b.mesh.position.z - npc.mesh.position.z;
           if (dx * dx + dz * dz < 1.0) {
-            npc.hp -= 1; // each bullet always chips off 1 — guns kill faster by firing more
+            npc.hp -= b.owner === -1 ? this.playerDamage : 1; // each bullet chips off 1 (2 for Ultra) — guns kill faster by firing more
             hit = true;
             if (npc.hp <= 0) {
               this.killNpc(npc);
@@ -8117,7 +8125,7 @@ export class BattleScene extends Phaser.Scene {
           const dz = b.mesh.position.z - car.mesh.position.z;
           const d = Math.sqrt(dx * dx + dz * dz);
           if (d < 3 && Math.abs(dy) < 5) {
-            car.hp -= b.damage;
+            car.hp -= b.damage * this.playerDamage;
             hit = true;
             if (car.healthCtx && car.healthTex && car.maxHp) {
               this.updateHealthBar(car.healthCtx, car.healthTex, Math.max(0, car.hp), car.maxHp);
@@ -8172,7 +8180,7 @@ export class BattleScene extends Phaser.Scene {
           const sz = b.mesh.position.z - s.mesh.position.z;
           const sdist = Math.sqrt(sx * sx + sz * sz);
           if (sdist < 2.0) {
-            s.hp -= 1;
+            s.hp -= b.owner === -1 ? this.playerDamage : 1;
             hit = true;
             if (s.hp <= 0) {
               this.coinsEarned += 500;
@@ -8194,7 +8202,7 @@ export class BattleScene extends Phaser.Scene {
           const hz = b.mesh.position.z - h.mesh.position.z;
           const hd = Math.sqrt(hx * hx + hz * hz);
           if (hd < 1.5) {
-            h.hp -= 1;
+            h.hp -= b.owner === -1 ? this.playerDamage : 1;
             hit = true;
             if (h.hp <= 0) {
               this.coinsEarned += 250;
@@ -9404,6 +9412,7 @@ export class BattleScene extends Phaser.Scene {
       this.compassHud = dial;
     }
     this.hpText = document.getElementById('hud-hp') as HTMLDivElement;
+    this.hpText.textContent = `HP: ${this.playerHP}`;
     this.gunText = document.getElementById('hud-gun') as HTMLDivElement;
     this.ammoText = document.getElementById('hud-ammo') as HTMLDivElement;
     this.aliveText = document.getElementById('hud-alive') as HTMLDivElement;

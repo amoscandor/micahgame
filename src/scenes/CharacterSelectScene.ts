@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.config';
-import { addCoins } from '../utils/coinStore';
+import { addCoins, getCoins } from '../utils/coinStore';
+import { EVOLVE_COST, isEvolved, evolveCharacter, ultraName } from '../utils/evolveStore';
 import { showGuide, hideGuide } from '../utils/guide';
 
 export interface CharacterData {
@@ -43,6 +44,10 @@ export class CharacterSelectScene extends Phaser.Scene {
   private bigPreview!: Phaser.GameObjects.Image;
   private bigName!: Phaser.GameObjects.Text;
   private deleteBtn!: Phaser.GameObjects.Container;
+  private evolveBtn!: Phaser.GameObjects.Container;
+  private ultraBadge!: Phaser.GameObjects.Text;
+  private coinLabel!: Phaser.GameObjects.Text;
+  private gridStars: Phaser.GameObjects.Text[] = [];
   private gpPrev: Record<string, boolean> = {};
   private gpAxPrev: Record<string, number> = {};
   private onPlayConfirm?: () => void;
@@ -156,6 +161,11 @@ export class CharacterSelectScene extends Phaser.Scene {
       this.add.text(x, y + 17, c.name, {
         fontSize: '6px', fontFamily: 'Arial', color: '#999999',
       }).setOrigin(0.5);
+
+      // Gold star on evolved (Ultra) characters
+      this.gridStars[i] = this.add.text(x + 10, y - 11, '\u2605', {
+        fontSize: '9px', fontFamily: 'Arial', color: '#ffd700', stroke: '#000', strokeThickness: 2,
+      }).setOrigin(0.5).setDepth(5).setVisible(isEvolved(c.key));
 
       // Hit area
       this.add.rectangle(x, y + 4, 26, 40, 0x000000, 0)
@@ -338,6 +348,36 @@ export class CharacterSelectScene extends Phaser.Scene {
     delContainer.setVisible(false);
     this.deleteBtn = delContainer;
 
+    // "ULTRA" badge above evolved characters
+    this.ultraBadge = this.add.text(previewX, previewY - 70, '\u2605 ULTRA \u2605', {
+      fontSize: '14px', fontFamily: 'Arial Black, sans-serif', color: '#ffd700',
+      stroke: '#000', strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(12);
+
+    // Your coins (so you know if you can evolve)
+    this.coinLabel = this.add.text(previewX, 290, '', {
+      fontSize: '10px', fontFamily: 'Arial', color: '#ffdd00', stroke: '#000', strokeThickness: 2,
+    }).setOrigin(0.5).setDepth(20);
+
+    // EVOLVE button: 1000 coins makes the selected character an Ultra version.
+    const evo = this.add.container(previewX, previewY + 118).setDepth(20);
+    const evoBg = this.add.graphics();
+    evoBg.fillStyle(0x000000, 0.4);
+    evoBg.fillRoundedRect(-66, -11, 132, 24, 6);
+    evoBg.fillStyle(0x9b30ff);
+    evoBg.fillRoundedRect(-64, -12, 128, 22, 5);
+    evoBg.fillStyle(0xc77dff, 0.5);
+    evoBg.fillRoundedRect(-60, -10, 120, 9, 3);
+    evo.add(evoBg);
+    evo.add(this.add.text(0, -1, `\u26A1 EVOLVE  ${EVOLVE_COST} coins`, {
+      fontSize: '10px', fontFamily: 'Arial Black, sans-serif', color: '#ffffff',
+    }).setOrigin(0.5));
+    const evoHit = this.add.rectangle(0, 0, 136, 28, 0x000000, 0).setInteractive({ useHandCursor: true });
+    evoHit.on('pointerdown', () => this.tryEvolve(previewX, previewY));
+    evo.add(evoHit);
+    this.tweens.add({ targets: evo, scale: 1.06, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.evolveBtn = evo;
+
     // PLAY button
     const btnX = GAME_WIDTH - 150;
     const btnY = GAME_HEIGHT - 35;
@@ -367,7 +407,7 @@ export class CharacterSelectScene extends Phaser.Scene {
       this.time.delayedCall(400, () => {
         this.scene.start('BattleScene', {
           characterKey: selected.key,
-          characterName: selected.name,
+          characterName: isEvolved(selected.key) ? ultraName(selected.name) : selected.name,
           mode: 'players-first',
           opponent: 'bots',
         });
@@ -400,6 +440,69 @@ export class CharacterSelectScene extends Phaser.Scene {
     this.events.once('shutdown', () => hideGuide());
   }
 
+  // Spend 1000 coins to evolve the selected character, with a flash and sparkles.
+  private tryEvolve(px: number, py: number): void {
+    const selected = CHARACTERS[this.selectedIndex];
+    if (!evolveCharacter(selected.key)) {
+      const warn = this.add.text(px, py + 157, `Not enough coins! You need ${EVOLVE_COST}.`, {
+        fontSize: '11px', fontFamily: 'Arial Black, sans-serif', color: '#ff5555', stroke: '#000', strokeThickness: 3,
+      }).setOrigin(0.5).setDepth(200);
+      this.tweens.add({ targets: warn, alpha: 0, delay: 1400, duration: 400, onComplete: () => warn.destroy() });
+      return;
+    }
+    // Glooper plays his evolving stop-motion first.
+    if (selected.key === 'char-glooper') {
+      this.playGlooperEvolve(() => this.evolveCelebrate(px, py));
+      return;
+    }
+    this.evolveCelebrate(px, py);
+  }
+
+  // Glooper's evolution photos (spin, grow, giant mouth) over a dark screen.
+  private playGlooperEvolve(onDone: () => void): void {
+    const blocker = this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.85)
+      .setDepth(300).setInteractive();
+    const title = this.add.text(GAME_WIDTH / 2, 24, 'GLOOPER IS EVOLVING...', {
+      fontSize: '18px', fontFamily: 'Arial Black, sans-serif', color: '#ffd700', stroke: '#000', strokeThickness: 4,
+    }).setOrigin(0.5).setDepth(301);
+    const play = () => {
+      const spr = this.add.sprite(GAME_WIDTH / 2, GAME_HEIGHT / 2 + 15, 'glooper-evolve', 0).setDepth(301);
+      spr.setDisplaySize(300 * 237 / 256, 300);
+      let f = 0;
+      const timer = this.time.addEvent({
+        delay: 1000 / 9, loop: true, callback: () => {
+          f++;
+          if (f < 26) { spr.setFrame(f); return; }
+          if (f < 40) return; // hold the last pose for a moment
+          timer.remove();
+          title.setText('ULTRA GLOOPER!');
+          this.time.delayedCall(700, () => { spr.destroy(); title.destroy(); blocker.destroy(); onDone(); });
+        },
+      });
+    };
+    if (this.textures.exists('glooper-evolve')) { play(); return; }
+    this.load.spritesheet('glooper-evolve', 'assets/characters/glooper/evolve.png', { frameWidth: 237, frameHeight: 256 });
+    this.load.once('complete', play);
+    this.load.start();
+  }
+
+  // Flash + star burst when a character finishes evolving.
+  private evolveCelebrate(px: number, py: number): void {
+    this.cameras.main.flash(500, 255, 230, 120);
+    for (let k = 0; k < 18; k++) {
+      const a = (k / 18) * Math.PI * 2;
+      const star = this.add.text(px, py, '\u2605', { fontSize: '16px', color: '#ffd700', stroke: '#000', strokeThickness: 2 })
+        .setOrigin(0.5).setDepth(200);
+      this.tweens.add({
+        targets: star, x: px + Math.cos(a) * 90, y: py + Math.sin(a) * 90, alpha: 0, angle: 180,
+        duration: 900, ease: 'Cubic.easeOut', onComplete: () => star.destroy(),
+      });
+    }
+    this.tweens.add({ targets: this.bigPreview, scale: this.bigPreview.scale * 1.25, duration: 250, yoyo: true });
+    this.gridStars[this.selectedIndex]?.setVisible(true);
+    this.updateSelection();
+  }
+
   private updateSelection(): void {
     this.selectionBorder.clear();
 
@@ -423,7 +526,12 @@ export class CharacterSelectScene extends Phaser.Scene {
     // Update preview
     this.bigPreview.setTexture(selected.key);
     this.bigPreview.setDisplaySize(120, 120);
-    this.bigName.setText(selected.name);
+    const ultra = isEvolved(selected.key);
+    this.bigName.setText(ultra ? ultraName(selected.name) : selected.name);
+    this.bigName.setColor(ultra ? '#ffd700' : '#ffffff');
+    this.ultraBadge.setVisible(ultra);
+    this.evolveBtn.setVisible(!ultra);
+    this.coinLabel.setText(ultra ? '+50 health, double damage!' : `You have ${getCoins()} coins`);
 
     // Show delete button for custom characters and drawn skins
     this.deleteBtn.setVisible(

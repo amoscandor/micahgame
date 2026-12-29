@@ -1,0 +1,36 @@
+import { spendCoins } from './coinStore';
+
+// Characters can evolve once for 1000 coins. An evolved ("Ultra") character has more
+// health, does double damage, and can have its own look (Ultra Glooper has his own walk).
+export const EVOLVE_COST = 1000;
+export const ULTRA_HP_BONUS = 50;
+export const ULTRA_DAMAGE = 2; // each bullet hits twice as hard
+
+const KEY = 'fw-evolved-chars';
+
+function load(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch (_e) {
+    return [];
+  }
+}
+
+export function isEvolved(charKey: string): boolean {
+  return load().includes(charKey);
+}
+
+// Spend the coins and evolve. Returns false if there aren't enough coins.
+export function evolveCharacter(charKey: string): boolean {
+  if (isEvolved(charKey)) return true;
+  if (!spendCoins(EVOLVE_COST)) return false;
+  const list = load();
+  list.push(charKey);
+  localStorage.setItem(KEY, JSON.stringify(list));
+  return true;
+}
+
+export function ultraName(name: string): string {
+  return 'Ultra ' + name;
+}
