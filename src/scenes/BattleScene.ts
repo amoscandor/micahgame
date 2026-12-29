@@ -4114,8 +4114,10 @@ export class BattleScene extends Phaser.Scene {
         // ends exactly his walking size (last frame is 0.467 of the sheet height -> 1.4 tall).
         chomp = anim('intro.png', 11, 6, 2, 2.8, 3.0);
         introSeq = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9, 10];
-        // Still photo for the backflip until those photos arrive.
-        flip = anim('stand.png', 1, 1, 1, 1.27, 1.4);
+        // Mega Bob's backflip (the user's hand cut out); plain Bob keeps his still photo for now.
+        flip = isEvolved('char-bob')
+          ? anim('mega_flip.png', 16, 16, 1, 1.65, 1.75, 0.5, 0.1)
+          : anim('stand.png', 1, 1, 1, 1.27, 1.4);
       } else {
         // Sizes keep him 1.8 tall from behind in every sheet (each photo set was framed differently).
         walk = anim('walk.png', 12, 12, 1, 1.325, 1.8, 0.513);
