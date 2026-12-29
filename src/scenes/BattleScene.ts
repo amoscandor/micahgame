@@ -8451,7 +8451,7 @@ export class BattleScene extends Phaser.Scene {
       const now = performance.now();
       t += Math.min((now - last) / 1000, 0.1);
       last = now;
-      const idx = Math.min(Math.floor(t * 7), n - 1);
+      const idx = Math.min(Math.floor(t * BattleScene.GLOOPER_WALK_FPS), n - 1); // same speed as his walk
       g.deathTex.offset.x = idx / n;
       g.shadow.visible = idx < n - 1; // he's gone on the last frame
       this.threeRenderer.render(this.scene3d, this.camera);
