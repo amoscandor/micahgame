@@ -512,8 +512,8 @@ export class BattleScene extends Phaser.Scene {
     };
 
     // Right arm → pistol grip. Left arm → foregrip (further forward).
-    // Glooper has no hands in first person — his guns just float in front of the camera.
-    if (this.selectedCharKey !== 'char-glooper') {
+    // Photo characters (Glooper, Hoursey) have no hands in first person — guns just float.
+    if (!this.isPhotoChar()) {
       buildArm(0.18, -0.39, -0.25, false);
       buildArm(0.18, -0.28, -0.65, true);
     }
@@ -4092,6 +4092,24 @@ export class BattleScene extends Phaser.Scene {
       this.glooper = { sprite, walkTex, chompTex, deathTex, flipTex, shadow, flipTime: 0, walkFrame: 0, walkTimer: 0, introTime: 0, dying: false, deathDone: false };
     }
 
+    // Hoursey (the user's horse puppet) — a still photo sprite until his walk photos arrive.
+    if (this.selectedCharKey === 'char-hoursey') {
+      hips.visible = false;
+      const tex = new THREE.TextureLoader().load((import.meta.env?.BASE_URL ?? '/') + 'assets/characters/hoursey/stand.png');
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, alphaTest: 0.1 }));
+      sprite.center.set(0.5, 0);
+      sprite.scale.set(1.9 * 174 / 297, 1.9, 1); // keep the photo's shape (174x297)
+      root.add(sprite);
+      const shadow = new THREE.Mesh(
+        new THREE.CircleGeometry(0.4, 20),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }),
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.02;
+      root.add(shadow);
+    }
+
     // Attach a 3rd-person AR rifle to the torso (chest level) — visible only when the player
     // has an AR equipped. Same position as the title-scene bots so it matches.
     const p3rdGunGroup = new THREE.Group();
@@ -4122,7 +4140,7 @@ export class BattleScene extends Phaser.Scene {
     pizzaBox.castShadow = true;
     pizzaGroup.add(pizzaBox);
     pizzaGroup.visible = false;
-    if (this.selectedCharKey === 'char-glooper') {
+    if (this.isPhotoChar()) {
       pizzaGroup.position.set(-0.65, 0.75, 0);
       pizzaBox.rotation.set(0.35, 0, 0.25);
       root.add(pizzaGroup);
@@ -4140,7 +4158,7 @@ export class BattleScene extends Phaser.Scene {
     compassModel.rotation.x = 0.5; // tilt the face back toward the camera behind the player
     compassGroup.add(compassModel);
     compassGroup.visible = false;
-    if (this.selectedCharKey === 'char-glooper') {
+    if (this.isPhotoChar()) {
       compassGroup.position.set(-0.65, 0.8, 0);
       root.add(compassGroup);
     } else {
@@ -7627,6 +7645,11 @@ export class BattleScene extends Phaser.Scene {
       }
     }
     return false;
+  }
+
+  // Characters made from the user's photos (no block body, no hands).
+  private isPhotoChar(): boolean {
+    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey';
   }
 
   // Play Glooper's chomp-and-turn-around intro (called when the fight starts).

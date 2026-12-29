@@ -33,6 +33,7 @@ export const CHARACTERS: CharacterData[] = [
   { key: 'char-18', name: 'Aria', gender: 'girl' },
   { key: 'char-19', name: 'Roxy', gender: 'girl' },
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
+  { key: 'char-hoursey', name: 'Hoursey', gender: 'boy' },
 ];
 
 export class CharacterSelectScene extends Phaser.Scene {
