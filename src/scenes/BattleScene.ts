@@ -4111,10 +4111,11 @@ export class BattleScene extends Phaser.Scene {
         introSeq = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10];
         // Walk: wiggles along, seen from behind (about 0.92 tall, same as her back view).
         walk = anim('walk.png', 8, 8, 1, 1.6, 1.08);
-        // Until those photos arrive: her back (last start frame) for the backflip,
-        // her front photo for death (the death camera looks at her face).
+        // Until her backflip photos arrive: her back (last start frame).
         flip = anim('back.png', 1, 1, 1, 1.59, 1.48);
-        death = anim('stand.png', 1, 1, 1, 1.6, 0.92);
+        // Death: squishes flat, stretches wide, crumples, shrinks to a crumb, gone (last frame empty).
+        // Frame 0 is 0.967 of the sheet height -> 0.92 tall, like her front photo.
+        death = anim('death.png', 20, 6, 4, 3.09, 0.95);
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
