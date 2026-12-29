@@ -4089,7 +4089,10 @@ export class BattleScene extends Phaser.Scene {
           ? anim('ultra_death.png', 15, 15, 1, 1.604, 1.937, 0.441)
           : anim('death.png', 15, 15, 1, 1.8, 1.8);
         // Backflip (double-tap jump): photos of him being flipped, with the hand removed.
-        flip = anim('backflip.png', 14, 14, 1, 1.8, 1.8);
+        flip = isEvolved('char-glooper')
+          // Ultra Glooper's own backflip (hand removed, finger gaps filled with his blue).
+          ? anim('ultra_backflip.png', 16, 16, 1, 1.98, 1.98)
+          : anim('backflip.png', 14, 14, 1, 1.8, 1.8);
         // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.
         introSeq = [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
       } else {
