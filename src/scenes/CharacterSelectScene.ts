@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT } from '../config/game.config';
 import { addCoins } from '../utils/coinStore';
+import { showGuide, hideGuide } from '../utils/guide';
 
 export interface CharacterData {
   key: string;
@@ -383,8 +384,19 @@ export class CharacterSelectScene extends Phaser.Scene {
       this.scene.start('TitleScene');
     });
 
+    // "?" button: call the guide back any time.
+    this.add.text(GAME_WIDTH - 64, 15, '?', {
+      fontSize: '18px', fontFamily: 'Arial Black, sans-serif', color: '#ffffff',
+      backgroundColor: '#3a7bd5', padding: { x: 7, y: 1 },
+    }).setOrigin(0.5).setDepth(100).setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => showGuide(true));
+
     this.updateSelection();
     this.cameras.main.fadeIn(400, 0, 0, 0);
+
+    // First time here: the guide walks in and explains the game out loud.
+    showGuide();
+    this.events.once('shutdown', () => hideGuide());
   }
 
   private updateSelection(): void {
