@@ -134,6 +134,11 @@ export class BattleScene extends Phaser.Scene {
   private pThirdGun?: THREE.Group;
   private pThirdPizza?: THREE.Group; // Cool Guys Pizza box held in 3rd person
   private pizzaMats?: THREE.Material[];
+  // Compasses: pickups on the ground, and the held ones whose needle points at the nearest bot.
+  private compassPickups: { group: THREE.Group; picked: boolean }[] = [];
+  private pThirdCompass?: THREE.Group;
+  private compassNeedles: THREE.Object3D[] = [];
+  private compassDistShown = -1;
   // Glooper (clay stop-motion character): a camera-facing sprite that flips through
   // keyed photo frames. Walk sheet is the back view (the camera sits behind the player).
   // Chomp sheet plays once as his intro when the fight starts: he faces the camera,
@@ -336,6 +341,9 @@ export class BattleScene extends Phaser.Scene {
     this.playerGun = 'None';
     this.playerAmmo = 0;
     this.ammoPickups = [];
+    this.compassPickups = [];
+    this.compassNeedles = [];
+    this.compassDistShown = -1;
     if (this.startLandX !== null && this.startLandZ !== null) {
       this.playerPos.set(this.startLandX, 0, this.startLandZ);
       this.lookAngle = this.startLookAngle ?? 0;
@@ -822,6 +830,18 @@ export class BattleScene extends Phaser.Scene {
       gunHolder.add(g);
       this.fpGuns['pizza'] = g;
     }
+    // Compass — held flat-ish in front of you, face tilted up so you can read the needle.
+    {
+      const g = new THREE.Group();
+      const { group: c, needle } = this.buildCompassModel(0.08);
+      c.rotation.x = 0.95;
+      c.position.set(-0.02, 0.05, -0.3);
+      g.add(c);
+      g.visible = false;
+      gunHolder.add(g);
+      this.fpGuns['compass'] = g;
+      this.compassNeedles.push(needle);
+    }
 
     fpArms.visible = false;
     gunHolder.visible = false; // no gun in first person — just bare arms
@@ -1134,6 +1154,7 @@ export class BattleScene extends Phaser.Scene {
     if (this.currentWorld % 4 === 0) this.createCheese();
     // Bullet boxes scattered everywhere — every world.
     this.createAmmo();
+    this.createCompasses();
     this.createGuns();
     this.createCars();
     // Bot count is set from Settings (15–100, default 50)
@@ -1452,6 +1473,7 @@ export class BattleScene extends Phaser.Scene {
       }
       this.updatePlayer(dt);
       this.updateGlooper(dt);
+      this.updateCompass();
       this.updateNPCs(dt);
       this.updateBullets(dt);
       this.updateCars(dt);
@@ -4109,6 +4131,22 @@ export class BattleScene extends Phaser.Scene {
     }
     this.pThirdPizza = pizzaGroup;
 
+    // Compass held in 3rd person: in the hand for normal characters, floating beside Glooper.
+    const compassGroup = new THREE.Group();
+    const { group: compassModel, needle: compassNeedle } = this.buildCompassModel(0.17);
+    compassModel.rotation.x = 0.5; // tilt the face back toward the camera behind the player
+    compassGroup.add(compassModel);
+    compassGroup.visible = false;
+    if (this.selectedCharKey === 'char-glooper') {
+      compassGroup.position.set(-0.65, 0.8, 0);
+      root.add(compassGroup);
+    } else {
+      compassGroup.position.set(0.5, 0.05, -0.05);
+      torso.add(compassGroup);
+    }
+    this.pThirdCompass = compassGroup;
+    this.compassNeedles.push(compassNeedle);
+
     // Attach equipped armor meshes
     this.attachArmorMeshes(torso, headGroup, hips, leftThigh, rightThigh, leftShin, rightShin, leftUpperArm, rightUpperArm);
 
@@ -4993,6 +5031,12 @@ export class BattleScene extends Phaser.Scene {
       this.ammoText.style.color = '#888';
       return;
     }
+    if (this.playerGun === 'Compass') {
+      this.compassDistShown = -1; // updateCompass shows "Nearest bot: N m" next frame
+      this.ammoText.textContent = 'Nearest bot: …';
+      this.ammoText.style.color = '#ffeebb';
+      return;
+    }
     const wep = Object.values(WEAPONS).find(w => w.name === this.playerGun);
     if (!wep || wep.type === 'melee') {
       this.ammoText.textContent = 'Bullets: ∞'; // melee weapons don't use ammo
@@ -5004,6 +5048,98 @@ export class BattleScene extends Phaser.Scene {
       : this.playerAmmo < 8 ? '#ffaa44'
       : '#ffeebb';
     this.updateHotbarUI();
+  }
+
+  // A compass: gold case, white face, red-and-grey needle. The needle is a pivot that turns
+  // around the face's up axis; red end points along the face's local -Z when rotation.y = 0.
+  private buildCompassModel(r: number): { group: THREE.Group; needle: THREE.Group } {
+    const group = new THREE.Group();
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd8a830, roughness: 0.35, metalness: 0.8, emissive: 0x553300, emissiveIntensity: 0.35 });
+    const h = r * 0.28;
+    const caseMesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 28), gold);
+    caseMesh.castShadow = true;
+    group.add(caseMesh);
+    const face = new THREE.Mesh(new THREE.CircleGeometry(r * 0.86, 28), new THREE.MeshStandardMaterial({ color: 0xfaf6ea, roughness: 0.6 }));
+    face.rotation.x = -Math.PI / 2;
+    face.position.y = h / 2 + 0.002;
+    group.add(face);
+    // Little tick marks at N/E/S/W
+    const tickMat = new THREE.MeshBasicMaterial({ color: 0x333333 });
+    for (let i = 0; i < 4; i++) {
+      const tick = new THREE.Mesh(new THREE.BoxGeometry(r * 0.06, 0.001, r * 0.16), tickMat);
+      const a = i * Math.PI / 2;
+      tick.position.set(Math.sin(a) * r * 0.72, h / 2 + 0.004, Math.cos(a) * r * 0.72);
+      tick.rotation.y = a;
+      group.add(tick);
+    }
+    const needle = new THREE.Group();
+    needle.position.y = h / 2 + 0.008;
+    const red = new THREE.Mesh(new THREE.ConeGeometry(r * 0.13, r * 0.72, 4), new THREE.MeshBasicMaterial({ color: 0xe02020 }));
+    red.rotation.x = -Math.PI / 2; // tip points -Z
+    red.position.z = -r * 0.36;
+    red.scale.y = 1;
+    needle.add(red);
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(r * 0.13, r * 0.6, 4), new THREE.MeshBasicMaterial({ color: 0x9a9a9a }));
+    tail.rotation.x = Math.PI / 2; // tip points +Z
+    tail.position.z = r * 0.3;
+    needle.add(tail);
+    const pin = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.08, r * 0.08, r * 0.08, 12), gold);
+    needle.add(pin);
+    group.add(needle);
+    return { group, needle };
+  }
+
+  // Compasses lying around every world. Pick one up, select it, and its needle
+  // points to the nearest bot.
+  private createCompasses(): void {
+    for (let i = 0; i < 70; i++) {
+      const { group } = this.buildCompassModel(0.3);
+      group.rotation.set(0.25, Math.random() * Math.PI * 2, 0);
+      group.children.forEach(c => { c.position.y += 0.06; });
+      const x = (Math.random() - 0.5) * 900;
+      const z = (Math.random() - 0.5) * 900;
+      if (this.isOnRoad(x, z)) continue;
+      group.position.set(x, this.getTerrainHeight(x, z) + 0.05, z);
+      this.scene3d.add(group);
+      this.compassPickups.push({ group, picked: false });
+    }
+  }
+
+  // Turn every held compass needle toward the nearest living bot, and show how far it is.
+  private updateCompass(): void {
+    if (this.playerGun !== 'Compass') { this.compassDistShown = -1; return; }
+    const px = this.playerPos.x, pz = this.playerPos.z;
+    let best: THREE.Vector3 | null = null;
+    let bestD2 = Infinity;
+    for (const n of this.npcs) {
+      if (n.dead) continue;
+      const dx = n.mesh.position.x - px, dz = n.mesh.position.z - pz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) { bestD2 = d2; best = n.mesh.position; }
+    }
+    if (this.currentWorld % 4 === 3) {
+      for (const s of this.snowmen) {
+        if (s.hp <= 0) continue;
+        const dx = s.mesh.position.x - px, dz = s.mesh.position.z - pz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < bestD2) { bestD2 = d2; best = s.mesh.position; }
+      }
+    }
+    const tmp = new THREE.Vector3();
+    for (const needle of this.compassNeedles) {
+      if (!best || !needle.parent) continue;
+      // Put the bot into the compass face's own space, then aim the red tip at it.
+      needle.parent.updateWorldMatrix(true, false);
+      tmp.copy(best);
+      needle.parent.worldToLocal(tmp);
+      needle.rotation.y = Math.atan2(-tmp.x, -tmp.z);
+    }
+    const dist = best ? Math.round(Math.sqrt(bestD2)) : -2;
+    if (dist !== this.compassDistShown && this.ammoText) {
+      this.compassDistShown = dist;
+      this.ammoText.textContent = best ? `Nearest bot: ${dist} m` : 'No bots left!';
+      this.ammoText.style.color = '#ffeebb';
+    }
   }
 
   private createAmmo(): void {
@@ -7335,6 +7471,7 @@ export class BattleScene extends Phaser.Scene {
     const svgH = mob ? 12 : 18;
     if (name === 'pizza') return `<img src="${import.meta.env?.BASE_URL ?? '/'}assets/pizza/cool-guys-pizza.jpg" style="width:${emojiSize + 6}px;height:${emojiSize + 6}px;border-radius:3px;display:block">`;
     if (name === 'cookie') return `<span style="font-size:${emojiSize}px">🍪</span>`;
+    if (name === 'Compass') return `<span style="font-size:${emojiSize}px">🧭</span>`;
     const wep = Object.values(WEAPONS).find(w => w.name === name);
     const color = wep ? '#' + wep.color.toString(16).padStart(6, '0') : '#888';
     return `<svg width="${svgW}" height="${svgH}" viewBox="0 0 40 18">
@@ -7359,7 +7496,7 @@ export class BattleScene extends Phaser.Scene {
       }
       const mob = 'ontouchstart' in window;
       const isStack = BattleScene.STACKABLE.has(slot.name);
-      const badge = isStack ? `x${slot.count}` : `${slot.ammo}`;
+      const badge = isStack ? `x${slot.count}` : slot.name === 'Compass' ? '' : `${slot.ammo}`;
       el.innerHTML = `${this.slotIcon(slot.name)}
         <div style="font-size:${mob?9:11}px;color:#ffeebb;font-weight:bold;margin-top:1px">${badge}</div>`;
     }
@@ -7740,6 +7877,8 @@ export class BattleScene extends Phaser.Scene {
       this.shootCooldown = 0.4;
       return;
     }
+    // A compass just points — it doesn't shoot.
+    if (this.playerGun === 'Compass') return;
 
     // Find weapon stats by name
     const wep = Object.values(WEAPONS).find(w => w.name === this.playerGun);
@@ -9013,6 +9152,7 @@ export class BattleScene extends Phaser.Scene {
       'RPG': 'rpg',
       'Gold SCAR': 'gold_scar',
       'pizza': 'pizza',
+      'Compass': 'compass',
     };
     const activeKey = map[this.playerGun] || null;
     for (const k in this.fpGuns) {
@@ -9020,6 +9160,7 @@ export class BattleScene extends Phaser.Scene {
     }
     // Show the 3rd-person AR rifle on the player when they have an AR-class gun equipped.
     if (this.pThirdPizza) this.pThirdPizza.visible = activeKey === 'pizza';
+    if (this.pThirdCompass) this.pThirdCompass.visible = activeKey === 'compass';
     if (this.pThirdGun) {
       this.pThirdGun.visible = activeKey === 'ar';
     }
@@ -9069,6 +9210,20 @@ export class BattleScene extends Phaser.Scene {
         this.playerAmmo += 80;
         this.updateAmmoText();
         this.showPickupMsg('+80 bullets!');
+        this.playSfx('pickup', 0.5);
+      }
+    }
+
+    // Compasses — one per hotbar slot (picking up another when you have one just refills it).
+    for (const c of this.compassPickups) {
+      if (c.picked) continue;
+      const dx = c.group.position.x - px;
+      const dz = c.group.position.z - pz;
+      if (dx * dx + dz * dz < pickRange * pickRange) {
+        c.picked = true;
+        this.scene3d.remove(c.group);
+        this.addToInventory('Compass', 0);
+        this.showPickupMsg('Picked up a Compass! It points to the nearest bot');
         this.playSfx('pickup', 0.5);
       }
     }
