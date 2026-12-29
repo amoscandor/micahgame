@@ -4088,7 +4088,7 @@ export class BattleScene extends Phaser.Scene {
         chomp = anim('intro.png', 25, 9, 3, 3.239, 1.851, 0.568);
         // Looks up and sinks down out of sight (frame 17 is the empty slot: he's gone).
         death = anim('death.png', 18, 13, 2, 2.133, 1.843, 0.493);
-        // Backflip with the sleeve removed.
+        // Backflip (with his red sleeve, the user wanted it kept).
         flip = anim('flip.png', 11, 11, 1, 2.485, 2.355, 0.446);
         introSeq = Array.from({ length: 25 }, (_, i) => i);
       }
