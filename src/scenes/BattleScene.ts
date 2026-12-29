@@ -139,6 +139,7 @@ export class BattleScene extends Phaser.Scene {
   private pThirdCompass?: THREE.Group;
   private compassNeedles: THREE.Object3D[] = [];
   private compassDistShown = -1;
+  private compassHud?: HTMLDivElement; // big moving compass on screen (3rd person)
   // Glooper (clay stop-motion character): a camera-facing sprite that flips through
   // keyed photo frames. Walk sheet is the back view (the camera sits behind the player).
   // Chomp sheet plays once as his intro when the fight starts: he faces the camera,
@@ -5147,7 +5148,11 @@ export class BattleScene extends Phaser.Scene {
       c.group.rotation.y = c.group.userData.spin + t * 1.5;
       m.position.y = 1.0 + Math.sin(t * 2 + c.group.userData.spin) * 0.15;
     }
-    if (this.playerGun !== 'Compass') { this.compassDistShown = -1; return; }
+    const holding = this.playerGun === 'Compass';
+    const hasCompass = holding || this.inventory.some(s => s?.name === 'Compass');
+    if (this.compassHud) this.compassHud.style.display = holding && !this.firstPerson ? 'block' : 'none';
+    if (!holding) this.compassDistShown = -1;
+    if (!hasCompass) return;
     const px = this.playerPos.x, pz = this.playerPos.z;
     let best: THREE.Vector3 | null = null;
     let bestD2 = Infinity;
@@ -5174,12 +5179,48 @@ export class BattleScene extends Phaser.Scene {
       needle.parent.worldToLocal(tmp);
       needle.rotation.y = Math.atan2(-tmp.x, -tmp.z);
     }
-    const dist = best ? Math.round(Math.sqrt(bestD2)) : -2;
-    if (dist !== this.compassDistShown && this.ammoText) {
-      this.compassDistShown = dist;
-      this.ammoText.textContent = best ? `Nearest bot: ${dist} m` : 'No bots left!';
-      this.ammoText.style.color = '#ffeebb';
+    // On-screen compasses (big 3rd-person dial + hotbar icons): up on the screen = the way
+    // the camera is looking, so the needle turns clockwise as the bot moves to your right.
+    let deg = 0;
+    if (best) {
+      this.camera.getWorldDirection(tmp);
+      const fl = Math.hypot(tmp.x, tmp.z) || 1;
+      const fx = tmp.x / fl, fz = tmp.z / fl;
+      const dx = best.x - px, dz = best.z - pz;
+      const fwd = dx * fx + dz * fz;
+      const right = dx * -fz + dz * fx;
+      deg = Math.atan2(right, fwd) * 180 / Math.PI;
     }
+    const needles = document.querySelectorAll<SVGGElement>('.fw-compass-needle');
+    needles.forEach(el => el.setAttribute('transform', `rotate(${deg.toFixed(1)})`));
+    const dist = best ? Math.round(Math.sqrt(bestD2)) : -2;
+    if (holding && dist !== this.compassDistShown) {
+      this.compassDistShown = dist;
+      const label = best ? `Nearest bot: ${dist} m` : 'No bots left!';
+      if (this.ammoText) {
+        this.ammoText.textContent = label;
+        this.ammoText.style.color = '#ffeebb';
+      }
+      const hudLabel = document.getElementById('hud-compass-dist');
+      if (hudLabel) hudLabel.textContent = best ? `${dist} m` : 'No bots!';
+    }
+  }
+
+  // A drawn compass (gold ring, white face, red needle) for the screen. The needle group has
+  // class fw-compass-needle so updateCompass can turn it every frame.
+  private compassSvg(size: number): string {
+    const ticks = [0, 90, 180, 270].map(a =>
+      `<rect x="-2" y="-40" width="4" height="9" fill="#333" transform="rotate(${a})"/>`).join('');
+    return `<svg width="${size}" height="${size}" viewBox="-50 -50 100 100" style="display:block">
+      <circle r="48" fill="#e8b840" stroke="#8a6410" stroke-width="3"/>
+      <circle r="40" fill="#fbf7ec"/>
+      ${ticks}
+      <g class="fw-compass-needle">
+        <polygon points="0,-34 7,0 -7,0" fill="#e02020"/>
+        <polygon points="0,30 7,0 -7,0" fill="#9a9a9a"/>
+      </g>
+      <circle r="5" fill="#e8b840" stroke="#8a6410" stroke-width="1.5"/>
+    </svg>`;
   }
 
   private createAmmo(): void {
@@ -7511,7 +7552,7 @@ export class BattleScene extends Phaser.Scene {
     const svgH = mob ? 12 : 18;
     if (name === 'pizza') return `<img src="${import.meta.env?.BASE_URL ?? '/'}assets/pizza/cool-guys-pizza.jpg" style="width:${emojiSize + 6}px;height:${emojiSize + 6}px;border-radius:3px;display:block">`;
     if (name === 'cookie') return `<span style="font-size:${emojiSize}px">🍪</span>`;
-    if (name === 'Compass') return `<span style="font-size:${emojiSize}px">🧭</span>`;
+    if (name === 'Compass') return this.compassSvg(emojiSize + 8);
     const wep = Object.values(WEAPONS).find(w => w.name === name);
     const color = wep ? '#' + wep.color.toString(16).padStart(6, '0') : '#888';
     return `<svg width="${svgW}" height="${svgH}" viewBox="0 0 40 18">
@@ -9322,6 +9363,16 @@ export class BattleScene extends Phaser.Scene {
     `;
     document.body.appendChild(hud);
     this.hudDiv = hud;
+    {
+      const size = mob ? 110 : 160;
+      const dial = document.createElement('div');
+      dial.id = 'hud-compass';
+      dial.style.cssText = `position:absolute;right:15px;top:${mob ? 'calc(env(safe-area-inset-top, 10px) + 50px)' : '70px'};display:none;text-align:center;filter:drop-shadow(2px 3px 4px rgba(0,0,0,0.6));-webkit-user-select:none`;
+      dial.innerHTML = `${this.compassSvg(size)}
+        <div id="hud-compass-dist" style="margin-top:4px;color:#ffeebb;font:bold ${mob ? 14 : 18}px Arial;text-shadow:2px 2px 4px black"></div>`;
+      hud.appendChild(dial);
+      this.compassHud = dial;
+    }
     this.hpText = document.getElementById('hud-hp') as HTMLDivElement;
     this.gunText = document.getElementById('hud-gun') as HTMLDivElement;
     this.ammoText = document.getElementById('hud-ammo') as HTMLDivElement;
