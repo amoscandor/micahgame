@@ -132,6 +132,8 @@ export class BattleScene extends Phaser.Scene {
   private pLeftUpperArm!: THREE.Group; private pLeftForearm!: THREE.Group;
   private pRightUpperArm!: THREE.Group; private pRightForearm!: THREE.Group;
   private pThirdGun?: THREE.Group;
+  private pThirdPizza?: THREE.Group; // Cool Guys Pizza box held in 3rd person
+  private pizzaMats?: THREE.Material[];
   // Glooper (clay stop-motion character): a camera-facing sprite that flips through
   // keyed photo frames. Walk sheet is the back view (the camera sits behind the player).
   // Chomp sheet plays once as his intro when the fight starts: he faces the camera,
@@ -808,6 +810,17 @@ export class BattleScene extends Phaser.Scene {
       g.visible = false;
       gunHolder.add(g);
       this.fpGuns['bb_gun'] = g;
+    }
+    // Cool Guys Pizza box — held low in front of you, lid tilted up so you can see the art.
+    {
+      const g = new THREE.Group();
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.04, 0.26), this.getPizzaBoxMats());
+      box.rotation.set(0.85, 0.25, 0);
+      box.position.set(0.02, -0.04, -0.32);
+      g.add(box);
+      g.visible = false;
+      gunHolder.add(g);
+      this.fpGuns['pizza'] = g;
     }
 
     fpArms.visible = false;
@@ -4077,6 +4090,25 @@ export class BattleScene extends Phaser.Scene {
     torso.add(p3rdGunGroup);
     this.pThirdGun = p3rdGunGroup;
 
+    // Cool Guys Pizza box held in 3rd person: at the side for normal characters,
+    // floating at Glooper's side (he has no hands, and his sprite would hide it in front).
+    const pizzaGroup = new THREE.Group();
+    const pizzaBox = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.4), this.getPizzaBoxMats());
+    pizzaBox.castShadow = true;
+    pizzaGroup.add(pizzaBox);
+    pizzaGroup.visible = false;
+    if (this.selectedCharKey === 'char-glooper') {
+      pizzaGroup.position.set(-0.65, 0.75, 0);
+      pizzaBox.rotation.set(0.35, 0, 0.25);
+      root.add(pizzaGroup);
+    } else {
+      // Carried at his side by the hand so it shows from the camera behind him.
+      pizzaGroup.position.set(0.5, 0.05, -0.05);
+      pizzaBox.rotation.set(0.2, 0, -0.2);
+      torso.add(pizzaGroup);
+    }
+    this.pThirdPizza = pizzaGroup;
+
     // Attach equipped armor meshes
     this.attachArmorMeshes(torso, headGroup, hips, leftThigh, rightThigh, leftShin, rightShin, leftUpperArm, rightUpperArm);
 
@@ -4758,16 +4790,23 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  // Materials for a "Cool Guys Pizza" box (BoxGeometry faces: +x, -x, +y top, -y, +z, -z).
+  private getPizzaBoxMats(): THREE.Material[] {
+    if (!this.pizzaMats) {
+      const baseUrl = (import.meta.env?.BASE_URL ?? '/');
+      const lidTex = new THREE.TextureLoader().load(baseUrl + 'assets/pizza/cool-guys-pizza.jpg');
+      lidTex.colorSpace = THREE.SRGBColorSpace;
+      lidTex.anisotropy = 4;
+      const cardboard = new THREE.MeshStandardMaterial({ color: 0xc8a070, roughness: 0.95 });
+      const lid = new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.8 });
+      this.pizzaMats = [cardboard, cardboard, lid, cardboard, cardboard, cardboard];
+    }
+    return this.pizzaMats;
+  }
+
   private createCheese(): void {
     // "Cool Guys Pizza" boxes — cardboard box with the user's box art on the lid.
-    const baseUrl = (import.meta.env?.BASE_URL ?? '/');
-    const lidTex = new THREE.TextureLoader().load(baseUrl + 'assets/pizza/cool-guys-pizza.jpg');
-    lidTex.colorSpace = THREE.SRGBColorSpace;
-    lidTex.anisotropy = 4;
-    const cardboard = new THREE.MeshStandardMaterial({ color: 0xc8a070, roughness: 0.95 });
-    const lid = new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.8 });
-    // BoxGeometry faces: +x, -x, +y (top), -y, +z, -z
-    const boxMats = [cardboard, cardboard, lid, cardboard, cardboard, cardboard];
+    const boxMats = this.getPizzaBoxMats();
     const boxGeo = new THREE.BoxGeometry(0.8, 0.12, 0.8);
     for (let i = 0; i < 200; i++) {
       const group = new THREE.Group();
@@ -8973,12 +9012,14 @@ export class BattleScene extends Phaser.Scene {
       'BB Gun': 'bb_gun',
       'RPG': 'rpg',
       'Gold SCAR': 'gold_scar',
+      'pizza': 'pizza',
     };
     const activeKey = map[this.playerGun] || null;
     for (const k in this.fpGuns) {
       this.fpGuns[k].visible = (k === activeKey);
     }
     // Show the 3rd-person AR rifle on the player when they have an AR-class gun equipped.
+    if (this.pThirdPizza) this.pThirdPizza.visible = activeKey === 'pizza';
     if (this.pThirdGun) {
       this.pThirdGun.visible = activeKey === 'ar';
     }
