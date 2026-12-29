@@ -1,8 +1,6 @@
 import Phaser from 'phaser';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
-import { MTLLoader } from 'three/examples/jsm/loaders/MTLLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { WEAPONS } from '../config/game.config';
 import { NetworkManager } from '../network/NetworkManager';
@@ -4761,42 +4759,34 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createCheese(): void {
-    // Use Poly-Pizza Pepperoni Pizza OBJ model (with texture from the MTL).
+    // "Cool Guys Pizza" boxes — cardboard box with the user's box art on the lid.
     const baseUrl = (import.meta.env?.BASE_URL ?? '/');
-    const mtlLoader = new MTLLoader();
-    mtlLoader.setResourcePath(baseUrl + 'models/pizza/');
-    mtlLoader.load(baseUrl + 'models/pizza/pizza.mtl', (mats) => {
-      mats.preload();
-      const objLoader = new OBJLoader();
-      objLoader.setMaterials(mats);
-      objLoader.load(baseUrl + 'models/pizza/pizza.obj', (sourceObj) => {
-        // Auto-fit so each pizza is about 0.7 units across (similar to the old procedural one).
-        const bb = new THREE.Box3().setFromObject(sourceObj);
-        const size = new THREE.Vector3();
-        bb.getSize(size);
-        const longest = Math.max(size.x, size.y, size.z) || 1;
-        const fitScale = 0.7 / longest;
-        for (let i = 0; i < 200; i++) {
-          const group = new THREE.Group();
-          const clone = sourceObj.clone(true);
-          clone.scale.setScalar(fitScale);
-          // Drop onto ground (offset by min.y after scaling)
-          clone.position.y = -bb.min.y * fitScale;
-          group.add(clone);
-          const sc = 0.8 + Math.random() * 0.4;
-          group.scale.setScalar(sc);
-          const cx = (Math.random() - 0.5) * 900;
-          const cz = (Math.random() - 0.5) * 900;
-          if (this.isOnRoad(cx, cz)) continue;
-          group.position.set(cx, this.getTerrainHeight(cx, cz) + 0.1, cz);
-          group.rotation.y = Math.random() * Math.PI * 2;
-          group.rotation.x = (Math.random() - 0.5) * 0.15;
-          group.rotation.z = (Math.random() - 0.5) * 0.15;
-          this.scene3d.add(group);
-          this.cheesePickups.push({ group, picked: false, name: 'pizza' });
-        }
-      });
-    });
+    const lidTex = new THREE.TextureLoader().load(baseUrl + 'assets/pizza/cool-guys-pizza.jpg');
+    lidTex.colorSpace = THREE.SRGBColorSpace;
+    lidTex.anisotropy = 4;
+    const cardboard = new THREE.MeshStandardMaterial({ color: 0xc8a070, roughness: 0.95 });
+    const lid = new THREE.MeshStandardMaterial({ map: lidTex, roughness: 0.8 });
+    // BoxGeometry faces: +x, -x, +y (top), -y, +z, -z
+    const boxMats = [cardboard, cardboard, lid, cardboard, cardboard, cardboard];
+    const boxGeo = new THREE.BoxGeometry(0.8, 0.12, 0.8);
+    for (let i = 0; i < 200; i++) {
+      const group = new THREE.Group();
+      const box = new THREE.Mesh(boxGeo, boxMats);
+      box.position.y = 0.06; // sit on the ground
+      box.castShadow = true;
+      group.add(box);
+      const sc = 0.8 + Math.random() * 0.4;
+      group.scale.setScalar(sc);
+      const cx = (Math.random() - 0.5) * 900;
+      const cz = (Math.random() - 0.5) * 900;
+      if (this.isOnRoad(cx, cz)) continue;
+      group.position.set(cx, this.getTerrainHeight(cx, cz) + 0.02, cz);
+      group.rotation.y = Math.random() * Math.PI * 2;
+      group.rotation.x = (Math.random() - 0.5) * 0.08;
+      group.rotation.z = (Math.random() - 0.5) * 0.08;
+      this.scene3d.add(group);
+      this.cheesePickups.push({ group, picked: false, name: 'pizza' });
+    }
     return;
     // === legacy procedural pizza (kept for reference; never reached) ===
     const crustMat = new THREE.MeshStandardMaterial({ color: 0xc89030, roughness: 0.9, metalness: 0.0 });
@@ -7304,7 +7294,7 @@ export class BattleScene extends Phaser.Scene {
     const emojiSize = mob ? 18 : 24;
     const svgW = mob ? 28 : 40;
     const svgH = mob ? 12 : 18;
-    if (name === 'pizza') return `<span style="font-size:${emojiSize}px">🍕</span>`;
+    if (name === 'pizza') return `<img src="${import.meta.env?.BASE_URL ?? '/'}assets/pizza/cool-guys-pizza.jpg" style="width:${emojiSize + 6}px;height:${emojiSize + 6}px;border-radius:3px;display:block">`;
     if (name === 'cookie') return `<span style="font-size:${emojiSize}px">🍪</span>`;
     const wep = Object.values(WEAPONS).find(w => w.name === name);
     const color = wep ? '#' + wep.color.toString(16).padStart(6, '0') : '#888';
