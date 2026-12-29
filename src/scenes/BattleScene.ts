@@ -143,7 +143,9 @@ export class BattleScene extends Phaser.Scene {
     walkTex: THREE.Texture;
     chompTex: THREE.Texture;
     deathTex: THREE.Texture;
+    flipTex: THREE.Texture;
     shadow: THREE.Mesh;
+    flipTime: number;  // > 0 while his stop-motion backflip is playing
     walkFrame: number;
     walkTimer: number;
     introTime: number; // > 0 while the intro chomp is playing
@@ -154,6 +156,9 @@ export class BattleScene extends Phaser.Scene {
   private static GLOOPER_CHOMP_FRAMES = 17;
   // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
   private static GLOOPER_DEATH_FRAMES = 15;
+  // Backflip (double-tap jump): photos of him being flipped, with the hand removed.
+  private static GLOOPER_FLIP_FRAMES = 14;
+  private static GLOOPER_FLIP_FPS = 14;
   // Frame 0 of the chomp sheet is a lower-quality shot, so the intro starts at frame 1.
   private static GLOOPER_INTRO_SEQ = [1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16];
   private pLeftThigh!: THREE.Group; private pLeftShin!: THREE.Group;
@@ -4034,6 +4039,7 @@ export class BattleScene extends Phaser.Scene {
       const walkTex = loadSheet('walk.png', BattleScene.GLOOPER_WALK_FRAMES);
       const chompTex = loadSheet('chomp.png', BattleScene.GLOOPER_CHOMP_FRAMES);
       const deathTex = loadSheet('death.png', BattleScene.GLOOPER_DEATH_FRAMES);
+      const flipTex = loadSheet('backflip.png', BattleScene.GLOOPER_FLIP_FRAMES);
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: walkTex, transparent: true, alphaTest: 0.1 }));
       sprite.center.set(0.5, 0); // pivot at his feet
       sprite.scale.set(1.8, 1.8, 1);
@@ -4046,7 +4052,7 @@ export class BattleScene extends Phaser.Scene {
       shadow.rotation.x = -Math.PI / 2;
       shadow.position.y = 0.02;
       root.add(shadow);
-      this.glooper = { sprite, walkTex, chompTex, deathTex, shadow, walkFrame: 0, walkTimer: 0, introTime: 0, dying: false, deathDone: false };
+      this.glooper = { sprite, walkTex, chompTex, deathTex, flipTex, shadow, flipTime: 0, walkFrame: 0, walkTimer: 0, introTime: 0, dying: false, deathDone: false };
     }
 
     // Attach a 3rd-person AR rifle to the torso (chest level) — visible only when the player
@@ -7385,6 +7391,17 @@ export class BattleScene extends Phaser.Scene {
     const g = this.glooper;
     if (!g) return;
     const mat = g.sprite.material;
+    if (g.flipTime > 0) {
+      g.flipTime += dt;
+      const idx = Math.floor(g.flipTime * BattleScene.GLOOPER_FLIP_FPS);
+      if (idx < BattleScene.GLOOPER_FLIP_FRAMES) {
+        if (mat.map !== g.flipTex) { mat.map = g.flipTex; mat.needsUpdate = true; }
+        g.flipTex.offset.x = idx / BattleScene.GLOOPER_FLIP_FRAMES;
+        g.introTime = 0;
+        return;
+      }
+      g.flipTime = 0;
+    }
     if (g.introTime > 0) {
       g.introTime += dt;
       const seq = BattleScene.GLOOPER_INTRO_SEQ;
@@ -7617,6 +7634,7 @@ export class BattleScene extends Phaser.Scene {
           this.backflipActive = true;
           this.backflipPhase = 0;
           this.lastJumpTapTime = 0;
+          if (this.glooper) this.glooper.flipTime = 0.0001;
         } else {
           if (onGround) this.playerVy = 14;
           this.lastJumpTapTime = now;
@@ -7996,7 +8014,8 @@ export class BattleScene extends Phaser.Scene {
         this.playerModel.scale.set(1, 1, 1);
       } else {
         // Full backflip rotation around the model's local right-axis
-        this.playerModel.rotation.x = -this.backflipPhase * Math.PI * 2;
+        // (Glooper's flip is his stop-motion photos instead, so he doesn't spin.)
+        this.playerModel.rotation.x = this.glooper ? 0 : -this.backflipPhase * Math.PI * 2;
       }
     } else {
       this.playerModel.rotation.x = 0;
