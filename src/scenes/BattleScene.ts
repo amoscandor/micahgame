@@ -153,7 +153,7 @@ export class BattleScene extends Phaser.Scene {
     deathDone: boolean;
   };
   private static GLOOPER_WALK_FRAMES = 10;
-  private static GLOOPER_WALK_FPS = 14; // waddle speed (photos per second)
+  private static GLOOPER_WALK_FPS = 11; // waddle speed (photos per second)
   private static GLOOPER_CHOMP_FRAMES = 17;
   // Death: squish into a blob, shrink to a tiny ball, then gone (last frame is empty).
   private static GLOOPER_DEATH_FRAMES = 15;
