@@ -4118,7 +4118,9 @@ export class BattleScene extends Phaser.Scene {
         flip = anim('flip.png', 12, 12, 1, 1.87, 1.33, 0.5, 0.155);
         // Death: squishes flat, stretches wide, crumples, shrinks to a crumb, gone (last frame empty).
         // Frame 0 is 0.967 of the sheet height -> 0.92 tall, like her front photo.
-        death = anim('death.png', 20, 6, 4, 3.09, 0.95);
+        death = isEvolved('char-suly')
+          ? anim('mega_death.png', 10, 9, 2, 2.03, 0.97) // Mega Suly: face falls off, crumples to a crumb
+          : anim('death.png', 20, 6, 4, 3.09, 0.95);
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
