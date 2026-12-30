@@ -13,18 +13,6 @@ const TITLE_FOV = 60;
 const TITLE_CAM_Y = 3;
 
 export class TitleScene extends Phaser.Scene {
-  private playerRenderer?: THREE.WebGLRenderer;
-  private playerScene?: THREE.Scene;
-  private playerCam?: THREE.PerspectiveCamera;
-  private playerCanvas?: HTMLCanvasElement;
-  private playerImg?: Phaser.GameObjects.Image;
-  private playerLimbs?: {
-    leftArm: THREE.Group; rightArm: THREE.Group;
-    leftThigh: THREE.Group; rightThigh: THREE.Group;
-    leftShin: THREE.Group; rightShin: THREE.Group;
-    torso: THREE.Group; root: THREE.Group;
-  };
-  private runTime = 0;
   private gpAButtonPrev = false;
   private onPlayPressed?: () => void;
 
@@ -106,21 +94,21 @@ export class TitleScene extends Phaser.Scene {
     if (this.textures.exists('forest-bg')) this.textures.remove('forest-bg');
     this.textures.addCanvas('forest-bg', bgCanvas);
 
-    // Set up live animated player character
-    this.setupLivePlayer();
-
     // Light overlay for readability
     this.add.rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT, 0x000000, 0.15);
 
-    // Player character image — updated every frame by the live renderer
-    const charKey = 'title-player';
-    if (this.textures.exists(charKey)) this.textures.remove(charKey);
-    this.playerCanvas = document.createElement('canvas');
-    this.playerCanvas.width = 240;
-    this.playerCanvas.height = 400;
-    this.textures.addCanvas(charKey, this.playerCanvas);
-    this.playerImg = this.add.image(GAME_WIDTH / 2, GAME_HEIGHT * 0.55, charKey)
-      .setDisplaySize(120, 195).setDepth(10);
+    // Glooper on the front cover, opening and closing his big mouth (the user's photos).
+    if (!this.anims.exists('title-glooper-chomp')) {
+      this.anims.create({
+        key: 'title-glooper-chomp',
+        frames: this.anims.generateFrameNumbers('title-glooper', { frames: [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9] }),
+        frameRate: 6,
+        repeat: -1,
+      });
+    }
+    this.add.sprite(GAME_WIDTH / 2, GAME_HEIGHT * 0.55 + 97, 'title-glooper')
+      .setOrigin(0.5, 1).setDisplaySize(135, 195).setDepth(10)
+      .play('title-glooper-chomp');
 
 
     // === BIG TITLE — Fortnite style ===
@@ -1390,177 +1378,7 @@ export class TitleScene extends Phaser.Scene {
     return group;
   }
 
-  private setupLivePlayer(): void {
-    const w = 240, h = 400;
-    this.playerRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-    this.playerRenderer.setSize(w, h);
-    this.playerRenderer.setClearColor(0x000000, 0);
-
-    this.playerScene = new THREE.Scene();
-    this.playerCam = new THREE.PerspectiveCamera(40, w / h, 0.1, 50);
-    this.playerCam.position.set(0.3, 1.1, 3.2);
-    this.playerCam.lookAt(0, 0.85, 0);
-
-    this.playerScene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const dir = new THREE.DirectionalLight(0xffffff, 1.2);
-    dir.position.set(3, 5, 4);
-    this.playerScene.add(dir);
-
-    // Jake — always show Jake on the front cover
-    const vis = { shirt: 0x1a1a2e, skin: 0xc49a6c, pants: 0x101018, hair: 0x0e0e0e, eye: 0x4a5a3a };
-    const shirtMat = new THREE.MeshStandardMaterial({ color: vis.shirt, roughness: 0.8 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: vis.skin, roughness: 0.6 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: vis.pants, roughness: 0.85 });
-    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.5 });
-    const hairMat = new THREE.MeshStandardMaterial({ color: vis.hair, roughness: 0.8 });
-
-    const root = new THREE.Group();
-
-    // Hips
-    const hips = new THREE.Group();
-    hips.position.y = 0.95;
-    root.add(hips);
-    hips.add(new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.08, 0.28), new THREE.MeshStandardMaterial({ color: 0x3a2010 })));
-
-    // Torso
-    const torso = new THREE.Group();
-    torso.position.y = 0.05;
-    hips.add(torso);
-    const chest = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.55, 0.3), shirtMat);
-    chest.position.y = 0.3;
-    torso.add(chest);
-
-    // Neck
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.1, 8), skinMat);
-    neck.position.y = 0.6;
-    torso.add(neck);
-
-    // Head
-    const headGroup = new THREE.Group();
-    const headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), skinMat);
-    headMesh.scale.set(1, 1.15, 1);
-    headGroup.add(headMesh);
-    const jaw = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), skinMat);
-    jaw.position.set(0, -0.1, 0.02); jaw.scale.set(1, 0.7, 0.9);
-    headGroup.add(jaw);
-    for (const s of [-1, 1]) {
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), skinMat);
-      cheek.position.set(s * 0.12, -0.02, 0.1);
-      headGroup.add(cheek);
-    }
-    const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.1 });
-    const irisMat = new THREE.MeshStandardMaterial({ color: vis.eye, roughness: 0.3 });
-    const pupilMat = new THREE.MeshStandardMaterial({ color: 0x050505 });
-    for (const s of [-1, 1]) {
-      const socket = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8),
-        new THREE.MeshStandardMaterial({ color: 0x8a6a5a, roughness: 0.8 }));
-      socket.position.set(s * 0.08, 0.05, 0.17); socket.scale.set(1.2, 0.8, 0.5);
-      headGroup.add(socket);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.042, 12, 12), whiteMat);
-      eye.position.set(s * 0.08, 0.05, 0.18);
-      headGroup.add(eye);
-      const iris = new THREE.Mesh(new THREE.CircleGeometry(0.03, 12), irisMat);
-      iris.position.set(s * 0.08, 0.05, 0.221);
-      headGroup.add(iris);
-      const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.015, 10), pupilMat);
-      pupil.position.set(s * 0.08, 0.05, 0.222);
-      headGroup.add(pupil);
-      const highlight = new THREE.Mesh(new THREE.CircleGeometry(0.006, 8),
-        new THREE.MeshBasicMaterial({ color: 0xffffff }));
-      highlight.position.set(s * 0.08 + 0.015, 0.06, 0.223);
-      headGroup.add(highlight);
-      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.015, 0.02), hairMat);
-      brow.position.set(s * 0.08, 0.1, 0.18); brow.rotation.z = s * -0.15;
-      headGroup.add(brow);
-    }
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 10, 10), skinMat);
-    nose.position.set(0, 0, 0.21); nose.scale.set(1, 0.8, 1.2);
-    headGroup.add(nose);
-    for (const s of [-1, 1]) {
-      const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.01, 6, 6), skinMat);
-      nostril.position.set(s * 0.015, -0.015, 0.22);
-      headGroup.add(nostril);
-    }
-    const mouth = new THREE.Mesh(
-      new THREE.TorusGeometry(0.03, 0.006, 6, 10, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0xbb5555, roughness: 0.5 }));
-    mouth.position.set(0, -0.065, 0.19); mouth.rotation.x = Math.PI; mouth.rotation.z = Math.PI;
-    headGroup.add(mouth);
-    for (const s of [-1, 1]) {
-      const ear = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), skinMat);
-      ear.position.set(s * 0.22, 0.02, 0); ear.scale.set(0.35, 1, 0.7);
-      headGroup.add(ear);
-    }
-    const hairTop = new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 14, 0, Math.PI * 2, 0, Math.PI * 0.55), hairMat);
-    hairTop.position.y = 0.04;
-    headGroup.add(hairTop);
-    const hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.23, 12, 12, 0, Math.PI * 2, 0.3, Math.PI * 0.4), hairMat);
-    hairBack.position.set(0, 0.02, -0.02);
-    headGroup.add(hairBack);
-    headGroup.position.y = 0.72;
-    torso.add(headGroup);
-
-    // Arms
-    const leftArm = new THREE.Group();
-    leftArm.position.set(-0.3, 0.48, 0);
-    torso.add(leftArm);
-    leftArm.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.14), shirtMat));
-    leftArm.children[0].position.y = -0.14;
-    const lForearm = new THREE.Group();
-    lForearm.position.y = -0.28; lForearm.rotation.x = -0.4;
-    leftArm.add(lForearm);
-    lForearm.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.12), skinMat));
-    lForearm.children[0].position.y = -0.12;
-
-    const rightArm = new THREE.Group();
-    rightArm.position.set(0.3, 0.48, 0);
-    torso.add(rightArm);
-    rightArm.add(new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.14), shirtMat));
-    rightArm.children[0].position.y = -0.14;
-    const rForearm = new THREE.Group();
-    rForearm.position.y = -0.28; rForearm.rotation.x = -0.6;
-    rightArm.add(rForearm);
-    rForearm.add(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.12), skinMat));
-    rForearm.children[0].position.y = -0.12;
-
-    // Legs
-    const leftThigh = new THREE.Group();
-    leftThigh.position.set(-0.12, 0, 0);
-    hips.add(leftThigh);
-    leftThigh.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.18), pantsMat));
-    leftThigh.children[0].position.y = -0.2;
-    const leftShin = new THREE.Group();
-    leftShin.position.y = -0.38;
-    leftThigh.add(leftShin);
-    leftShin.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.16), pantsMat));
-    leftShin.children[0].position.y = -0.16;
-    leftShin.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.28), shoeMat));
-    leftShin.children[1].position.set(0, -0.35, 0.04);
-
-    const rightThigh = new THREE.Group();
-    rightThigh.position.set(0.12, 0, 0);
-    hips.add(rightThigh);
-    rightThigh.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.35, 0.18), pantsMat));
-    rightThigh.children[0].position.y = -0.2;
-    const rightShin = new THREE.Group();
-    rightShin.position.y = -0.38;
-    rightThigh.add(rightShin);
-    rightShin.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.16), pantsMat));
-    rightShin.children[0].position.y = -0.16;
-    rightShin.add(new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.28), shoeMat));
-    rightShin.children[1].position.set(0, -0.35, 0.04);
-
-    torso.rotation.x = -0.15;
-    root.rotation.y = -0.3;
-
-    this.playerScene.add(root);
-
-    // Store limb references for animation
-    this.playerLimbs = { leftArm, rightArm, leftThigh, rightThigh, leftShin, rightShin, torso, root };
-    this.runTime = 0;
-  }
-
-  update(_time: number, delta: number): void {
+  update(): void {
     // Gamepad: press A (or Start) to Play
     const pads = navigator.getGamepads?.();
     if (pads) {
@@ -1571,34 +1389,6 @@ export class TitleScene extends Phaser.Scene {
         this.gpAButtonPrev = aPressed;
         break;
       }
-    }
-    if (!this.playerRenderer || !this.playerScene || !this.playerCam || !this.playerCanvas || !this.playerImg || !this.playerLimbs) return;
-
-    const dt = delta / 1000;
-    this.runTime += dt * 8;
-    const t = this.runTime;
-    const limbs = this.playerLimbs;
-
-    limbs.leftArm.rotation.x = Math.sin(t) * 0.8;
-    limbs.rightArm.rotation.x = -Math.sin(t) * 0.8;
-    limbs.leftThigh.rotation.x = -Math.sin(t) * 0.7;
-    limbs.rightThigh.rotation.x = Math.sin(t) * 0.7;
-    limbs.leftShin.rotation.x = Math.max(0, Math.sin(t)) * 0.8;
-    limbs.rightShin.rotation.x = Math.max(0, -Math.sin(t)) * 0.8;
-    limbs.root.position.y = Math.abs(Math.sin(t * 2)) * 0.03;
-    limbs.torso.rotation.y = Math.sin(t) * 0.05;
-
-    this.playerRenderer.render(this.playerScene, this.playerCam);
-    const ctx = this.playerCanvas.getContext('2d')!;
-    ctx.clearRect(0, 0, this.playerCanvas.width, this.playerCanvas.height);
-    ctx.drawImage(this.playerRenderer.domElement, 0, 0);
-    this.playerImg.setTexture('title-player');
-  }
-
-  shutdown(): void {
-    if (this.playerRenderer) {
-      this.playerRenderer.dispose();
-      this.playerRenderer = undefined;
     }
   }
 }
