@@ -11,12 +11,12 @@ export interface CharacterData {
 }
 
 // Only the user's own characters are playable (they asked to remove everyone else).
-// Ultra Glooper / Ultra Hoursey / Mega Bob are these after they evolve (see evolveStore).
+// Ultra Glooper / Ultra Horsey / Mega Bob / Mega Suly are these after they evolve (see evolveStore).
 const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly']);
 
 export const CHARACTERS: CharacterData[] = [
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
-  { key: 'char-hoursey', name: 'Hoursey', gender: 'boy' },
+  { key: 'char-hoursey', name: 'Horsey', gender: 'boy' },
   { key: 'char-bob', name: 'Bob', gender: 'boy' },
   { key: 'char-suly', name: 'Suly', gender: 'girl' },
 ];
