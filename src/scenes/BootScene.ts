@@ -40,6 +40,8 @@ export class BootScene extends Phaser.Scene {
     this.load.image('char-bob-ultra', 'assets/characters/bob/ultra_portrait.png');
     this.load.image('char-hoursey', 'assets/characters/hoursey/portrait.png');
     this.load.image('char-bob', 'assets/characters/bob/portrait.png');
+    this.load.image('char-jef', 'assets/characters/jef/portrait.png');
+    this.load.image('char-jef-ultra', 'assets/characters/jef/ultra_portrait.png');
     this.load.image('char-suly', 'assets/characters/suly/portrait.png');
 
     // Load real forest background photo

@@ -4211,6 +4211,7 @@ export class BattleScene extends Phaser.Scene {
       const isGlooper = this.selectedCharKey === 'char-glooper';
       const isBob = this.selectedCharKey === 'char-bob';
       const isSuly = this.selectedCharKey === 'char-suly';
+      const isJef = this.selectedCharKey === 'char-jef';
       const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + this.selectedCharKey.replace('char-', '') + '/';
       const loader = new THREE.TextureLoader();
       const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5, cy = 0): PhotoAnim => {
@@ -4263,6 +4264,18 @@ export class BattleScene extends Phaser.Scene {
         death = isEvolved('char-suly')
           ? anim('mega_death.png', 10, 9, 2, 2.03, 0.97) // Mega Suly: face falls off, crumples to a crumb
           : anim('death.png', 20, 6, 4, 3.09, 0.95);
+      } else if (isJef) {
+        // Jef (green arms, orange head, yellow legs). About 1.6 tall in every sheet.
+        // Start: faces you, opens his big mouth, then the user's hand turns him round.
+        chomp = anim('intro.png', 24, 13, 2, 2.186, 1.798);
+        introSeq = [0, 0, 0, ...Array.from({ length: 24 }, (_, i) => i), 23, 23];
+        // Walk: seen from behind and above.
+        walk = anim('walk.png', 6, 6, 1, 2.297, 1.856);
+        // Death: arms flop, his mouth falls off, he crumples face-down into a heap.
+        death = anim('death.png', 12, 12, 1, 2.207, 1.655);
+        // Backflip (the user's hand and sleeve cut out). Frames centred; his feet in frame 0
+        // are 0.093 up the frame.
+        flip = anim('flip.png', 13, 11, 2, 2.702, 1.966, 0.5, 0.093);
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
@@ -7836,7 +7849,7 @@ export class BattleScene extends Phaser.Scene {
 
   // Characters made from the user's photos (no block body, no hands).
   private isPhotoChar(): boolean {
-    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob' || this.selectedCharKey === 'char-suly';
+    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob' || this.selectedCharKey === 'char-suly' || this.selectedCharKey === 'char-jef';
   }
 
   // Play the photo character's intro (Glooper's chomp, Hoursey's close-up) when the fight starts.

@@ -12,13 +12,14 @@ export interface CharacterData {
 
 // Only the user's own characters are playable (they asked to remove everyone else).
 // Ultra Glooper / Ultra Horsey / Mega Bob / Mega Suly are these after they evolve (see evolveStore).
-const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly']);
+const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly', 'char-jef']);
 
 export const CHARACTERS: CharacterData[] = [
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
   { key: 'char-hoursey', name: 'Horsey', gender: 'boy' },
   { key: 'char-bob', name: 'Bob', gender: 'boy' },
   { key: 'char-suly', name: 'Suly', gender: 'girl' },
+  { key: 'char-jef', name: 'Jef', gender: 'boy' },
 ];
 
 // Evolving stop-motions the user made (sheet of frames, played on the select screen).
@@ -28,6 +29,8 @@ const EVOLVE_FILMS: Record<string, EvolveFilm> = {
   'char-glooper': { file: 'assets/characters/glooper/evolve.png', frames: 26, frameWidth: 237, frameHeight: 256, fps: 9 },
   // Bob crumples, gets reshaped with big eyes, angry eyebrows and fangs, then walks off.
   'char-bob': { file: 'assets/characters/bob/evolve.png', frames: 41, frameWidth: 230, frameHeight: 256, fps: 10 },
+  // Jef grows purple and blue arms and a big swirly mouth.
+  'char-jef': { file: 'assets/characters/jef/evolve.png', frames: 17, frameWidth: 361, frameHeight: 256, fps: 5 },
 };
 
 
