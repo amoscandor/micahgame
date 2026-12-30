@@ -29,6 +29,8 @@ const EVOLVE_FILMS: Record<string, EvolveFilm> = {
   'char-glooper': { file: 'assets/characters/glooper/evolve.png', frames: 26, frameWidth: 237, frameHeight: 256, fps: 9 },
   // Bob crumples, gets reshaped with big eyes, angry eyebrows and fangs, then walks off.
   'char-bob': { file: 'assets/characters/bob/evolve.png', frames: 41, frameWidth: 230, frameHeight: 256, fps: 10 },
+  // Suly gets bigger eyes and a big smile and becomes Mega Suly.
+  'char-suly': { file: 'assets/characters/suly/evolve.png', frames: 9, frameWidth: 432, frameHeight: 256, fps: 4 },
   // Jef grows purple and blue arms and a big swirly mouth.
   'char-jef': { file: 'assets/characters/jef/evolve.png', frames: 17, frameWidth: 361, frameHeight: 256, fps: 5 },
 };
