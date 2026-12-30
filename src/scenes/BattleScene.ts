@@ -61,6 +61,9 @@ export const CHAR_VISUALS: { shirt: number; skin: number; pants: number; hair: n
 // cy: how far up the frame his feet are (0 = the very bottom).
 type PhotoAnim = { tex: THREE.Texture; frames: number; cols: number; rows: number; w: number; h: number; cx: number; cy: number };
 
+// How far away (world units) trees, rocks and other scenery stay visible on the big map.
+const SCENERY_VIEW = 300;
+
 export class BattleScene extends Phaser.Scene {
   private threeRenderer!: THREE.WebGLRenderer;
   private scene3d!: THREE.Scene;
@@ -125,6 +128,10 @@ export class BattleScene extends Phaser.Scene {
   // Sum-of-sines terrain — gentle rolling hills. Same formula is used by the ground mesh
   // and by every object that wants to sit on the terrain (NPCs, trees, rocks, pickups, etc.).
   private getTerrainHeight(wx: number, wz: number): number {
+    // While one area of the big map is being built, its objects are placed around (0,0)
+    // and moved into place afterwards — the offset keeps the hills lined up with that.
+    wx += this.terrainOX;
+    wz += this.terrainOZ;
     return (
       Math.sin(wx * 0.012) * 2.6 +
       Math.cos(wz * 0.011) * 2.4 +
@@ -304,6 +311,20 @@ export class BattleScene extends Phaser.Scene {
   private startLookAngle: number | null = null;
   private startLookPitch: number | null = null;
   private static worldNames = ['Randomstuff', 'Forest', 'Desert', 'Snow'];
+  // ONE BIG MAP: the four areas sit side by side in a 2000 x 2000 world.
+  //   Randomstuff = north-west, Forest = north-east, Desert = south-west, Snow = south-east.
+  private static AREA_OFFSETS: [number, number][] = [[-500, -500], [500, -500], [-500, 500], [500, 500]];
+  private static AREA_FOGS = [0x9ab8d0, 0x445533, 0xddcc99, 0xccddee];
+  private static areaAt(x: number, z: number): number { return (x >= 0 ? 1 : 0) + (z >= 0 ? 2 : 0); }
+  private terrainOX = 0;
+  private terrainOZ = 0;
+  private areaGroups: THREE.Group[] = [];
+  // Every tree/rock/bush etc. with how close you must be to see it (squared distance).
+  private sceneryItems: { obj: THREE.Object3D; x: number; z: number; r2: number }[] = [];
+  private skyTextures: THREE.Texture[] = [];
+  private skyMesh?: THREE.Mesh;
+  private sunLight?: THREE.DirectionalLight;
+  private cullTimer = 0;
   private static worldColors = [
     { ground: 0x4a7a3a, sky: [0x5588cc, 0xffcc88], fog: 0x99bbdd },   // default
     { ground: 0x2d5a1e, sky: [0x5588cc, 0xffcc88], fog: 0x99bbdd },   // forest (blue sky like randomstuff)
@@ -398,67 +419,14 @@ export class BattleScene extends Phaser.Scene {
 
     // Scene
     this.scene3d = new THREE.Scene();
-    const worldFogs = [0x9ab8d0, 0x445533, 0xddcc99, 0xccddee];
-    this.scene3d.fog = new THREE.FogExp2(worldFogs[this.currentWorld % 4], 0.0012);
+    this.scene3d.fog = new THREE.FogExp2(BattleScene.AREA_FOGS[this.currentWorld % 4], 0.0012);
 
-    // Realistic sky gradient — canvas texture on a sphere
-    const skyCanvas = document.createElement('canvas');
-    skyCanvas.width = 512;
-    skyCanvas.height = 512;
-    const skyCtx = skyCanvas.getContext('2d')!;
-    const skyGrad = skyCtx.createLinearGradient(0, 0, 0, 512);
-    const ww = this.currentWorld % 4;
-    if (ww === 0 || ww === 1) {
-      // Forest shares the same blue sky as randomstuff
-      skyGrad.addColorStop(0, '#1a3a6a'); skyGrad.addColorStop(0.5, '#6a9acc'); skyGrad.addColorStop(0.85, '#d8e8f0'); skyGrad.addColorStop(1, '#e8d0a0');
-    } else if (ww === 2) {
-      skyGrad.addColorStop(0, '#1a4488'); skyGrad.addColorStop(0.4, '#4488cc'); skyGrad.addColorStop(0.7, '#88aadd'); skyGrad.addColorStop(1, '#ffddaa');
-    } else {
-      skyGrad.addColorStop(0, '#3a4a6a'); skyGrad.addColorStop(0.4, '#6a7a9a'); skyGrad.addColorStop(0.7, '#aabbcc'); skyGrad.addColorStop(1, '#dde8f0');
-    }
-    skyCtx.fillStyle = skyGrad;
-    skyCtx.fillRect(0, 0, 512, 512);
-
-    // Subtle sun glow — radial gradient bright spot upper-right
-    const sunGlow = skyCtx.createRadialGradient(380, 80, 5, 380, 80, 90);
-    sunGlow.addColorStop(0, 'rgba(255, 255, 200, 0.55)');
-    sunGlow.addColorStop(0.3, 'rgba(255, 240, 150, 0.25)');
-    sunGlow.addColorStop(1, 'rgba(255, 220, 100, 0.0)');
-    skyCtx.fillStyle = sunGlow;
-    skyCtx.fillRect(0, 0, 512, 512);
-
-    // Painted clouds — white/light-gray ellipses across upper portion
-    const cloudDefs = [
-      { x: 60,  y: 80,  rx: 55, ry: 18, opacity: 0.18 },
-      { x: 160, y: 55,  rx: 70, ry: 22, opacity: 0.30 },
-      { x: 290, y: 70,  rx: 85, ry: 26, opacity: 0.22 },
-      { x: 420, y: 45,  rx: 60, ry: 18, opacity: 0.25 },
-      { x: 470, y: 100, rx: 50, ry: 16, opacity: 0.15 },
-      { x: 100, y: 120, rx: 45, ry: 14, opacity: 0.13 },
-      { x: 240, y: 105, rx: 65, ry: 20, opacity: 0.20 },
-      { x: 370, y: 130, rx: 55, ry: 17, opacity: 0.17 },
-      { x: 500, y: 60,  rx: 40, ry: 13, opacity: 0.12 },
-      { x: 30,  y: 150, rx: 50, ry: 15, opacity: 0.10 },
-    ];
-    for (const c of cloudDefs) {
-      skyCtx.save();
-      skyCtx.globalAlpha = c.opacity;
-      skyCtx.fillStyle = Math.random() > 0.5 ? '#ffffff' : '#e8eef4';
-      skyCtx.beginPath();
-      skyCtx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
-      skyCtx.fill();
-      // Second overlapping puff for depth
-      skyCtx.globalAlpha = c.opacity * 0.6;
-      skyCtx.beginPath();
-      skyCtx.ellipse(c.x + c.rx * 0.4, c.y - c.ry * 0.3, c.rx * 0.65, c.ry * 0.8, 0, 0, Math.PI * 2);
-      skyCtx.fill();
-      skyCtx.restore();
-    }
-
-    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    // One sky per area; the sky dome follows the camera and swaps sky as you walk between areas.
+    this.skyTextures = [0, 1, 2, 3].map(i => this.makeSkyTexture(i));
     const skyGeo = new THREE.SphereGeometry(800, 32, 16);
-    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide });
-    this.scene3d.add(new THREE.Mesh(skyGeo, skyMat));
+    const skyMat = new THREE.MeshBasicMaterial({ map: this.skyTextures[this.currentWorld % 4], side: THREE.BackSide });
+    this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    this.scene3d.add(this.skyMesh);
 
     // Camera — third person
     this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 2500);
@@ -877,6 +845,8 @@ export class BattleScene extends Phaser.Scene {
     sun.shadow.normalBias = 0.025;
     sun.shadow.radius = 4; // soften the edge so shadows aren't pixelated
     this.scene3d.add(sun);
+    this.scene3d.add(sun.target); // the sun follows the player around the big map
+    this.sunLight = sun;
 
     // Cool sky-blue fill light from opposite side — simulates skylight scattering.
     const fill = new THREE.DirectionalLight(0xa8c8ff, 0.35);
@@ -887,6 +857,180 @@ export class BattleScene extends Phaser.Scene {
     const hemi = new THREE.HemisphereLight(0x8fb4dd, 0x4a3a22, 0.55);
     this.scene3d.add(hemi);
 
+    // === ONE BIG MAP ===
+    // Build each area (Randomstuff, Forest, Desert, Snow) around (0,0), then slide it into
+    // its corner of the big map. Scenery goes in a group per area so far-away areas can be
+    // hidden to keep the game fast.
+    const startArea = this.currentWorld % 4;
+    this.sceneryItems = [];
+    this.areaGroups = [];
+    for (let a = 0; a < 4; a++) {
+      const [ox, oz] = BattleScene.AREA_OFFSETS[a];
+      this.currentWorld = a;
+      this.terrainOX = ox;
+      this.terrainOZ = oz;
+      const nCol = this.colliders.length;
+      const nSnow = this.snowmen.length;
+      const nCars = this.cars.length;
+      const nCheese = this.cheesePickups.length;
+      // Ground first — it always stays visible.
+      let before = new Set(this.scene3d.children);
+      this.createAreaGround(a, baseUrl);
+      for (const child of this.scene3d.children) {
+        if (!before.has(child)) { child.position.x += ox; child.position.z += oz; }
+      }
+      before = new Set(this.scene3d.children);
+      this.createAreaObjects(a);
+      // Pizza only in Randomstuff; quads in the Forest, dirt bikes in the Desert.
+      if (a === 0) this.createCheese();
+      this.createCars();
+      const moving = new Set<THREE.Object3D>([
+        ...this.snowmen.slice(nSnow).map(s => s.mesh),
+        ...this.cars.slice(nCars).map(c => c.mesh),
+        ...this.cheesePickups.slice(nCheese).map(c => c.group),
+      ]);
+      const group = new THREE.Group();
+      for (const child of [...this.scene3d.children]) {
+        if (before.has(child)) continue;
+        child.position.x += ox;
+        child.position.z += oz;
+        let hasLight = false;
+        child.traverse(o => { if ((o as THREE.Light).isLight) hasLight = true; });
+        if (!moving.has(child) && !hasLight) group.add(child);
+      }
+      this.scene3d.add(group);
+      this.areaGroups[a] = group;
+      const box = new THREE.Box3();
+      const size = new THREE.Vector3();
+      for (const child of group.children) {
+        box.setFromObject(child).getSize(size);
+        const r = SCENERY_VIEW + Math.max(size.x, size.y, size.z);
+        this.sceneryItems.push({ obj: child, x: child.position.x, z: child.position.z, r2: r * r });
+      }
+      for (let i = nCol; i < this.colliders.length; i++) {
+        this.colliders[i].x += ox;
+        this.colliders[i].z += oz;
+      }
+    }
+    this.terrainOX = 0;
+    this.terrainOZ = 0;
+    this.currentWorld = startArea;
+    // Things for the whole map: mountains around the edge, snow (only shows in the Snow area),
+    // and bullet boxes, compasses and guns everywhere.
+    this.createMountains();
+    this.createSnowfall();
+    this.createAmmo();
+    this.createCompasses();
+    this.createGuns();
+    // Bot count is set from Settings (15–100, default 50)
+    const storedBots = parseInt(localStorage.getItem('fw-bot-count') || '50', 10);
+    const botCount = Math.max(15, Math.min(100, isNaN(storedBots) ? 50 : storedBots));
+    this.createNPCs(this.isMultiplayer ? 0 : botCount);
+
+    // === MULTIPLAYER: setup network + remote players ===
+    if (this.isMultiplayer) {
+      this.setupMultiplayer();
+    }
+
+    // === PLAYER CHARACTER (third person) ===
+    this.createPlayerModel();
+
+    // === SKY === (bear boss created when all NPCs die)
+    this.createClouds();
+
+    // === TOUCH CONTROLS ===
+    this.setupTouchControls();
+
+    // === KEYBOARD CONTROLS ===
+    this.setupKeyboard();
+
+    // === HUD OVERLAY ===
+    this.createHUD();
+
+    // Handle resize
+    const onResize = () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.threeRenderer.setSize(window.innerWidth, window.innerHeight);
+    };
+    window.addEventListener('resize', onResize);
+
+    if (this.startLandX !== null && this.startLandZ !== null) {
+      // Carrying over from previous world — drop in at the same spot
+      const lx = this.startLandX;
+      const lz = this.startLandZ;
+      this.playerPos.set(lx, this.getTerrainHeight(lx, lz), lz);
+      if (this.playerModel) this.playerModel.position.set(lx, this.getTerrainHeight(lx, lz), lz);
+      this.startGameLoop();
+      this.spawnCompassesNearPlayer();
+    } else {
+      // Show map screen — player picks landing spot
+      this.showMapScreen(() => {
+        this.startGameLoop();
+        this.spawnCompassesNearPlayer();
+        this.startGlooperIntro();
+      });
+    }
+  }
+
+  private makeSkyTexture(ww: number): THREE.CanvasTexture {
+    // Realistic sky gradient — canvas texture on a sphere
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 512;
+    skyCanvas.height = 512;
+    const skyCtx = skyCanvas.getContext('2d')!;
+    const skyGrad = skyCtx.createLinearGradient(0, 0, 0, 512);
+    if (ww === 0 || ww === 1) {
+      // Forest shares the same blue sky as randomstuff
+      skyGrad.addColorStop(0, '#1a3a6a'); skyGrad.addColorStop(0.5, '#6a9acc'); skyGrad.addColorStop(0.85, '#d8e8f0'); skyGrad.addColorStop(1, '#e8d0a0');
+    } else if (ww === 2) {
+      skyGrad.addColorStop(0, '#1a4488'); skyGrad.addColorStop(0.4, '#4488cc'); skyGrad.addColorStop(0.7, '#88aadd'); skyGrad.addColorStop(1, '#ffddaa');
+    } else {
+      skyGrad.addColorStop(0, '#3a4a6a'); skyGrad.addColorStop(0.4, '#6a7a9a'); skyGrad.addColorStop(0.7, '#aabbcc'); skyGrad.addColorStop(1, '#dde8f0');
+    }
+    skyCtx.fillStyle = skyGrad;
+    skyCtx.fillRect(0, 0, 512, 512);
+
+    // Subtle sun glow — radial gradient bright spot upper-right
+    const sunGlow = skyCtx.createRadialGradient(380, 80, 5, 380, 80, 90);
+    sunGlow.addColorStop(0, 'rgba(255, 255, 200, 0.55)');
+    sunGlow.addColorStop(0.3, 'rgba(255, 240, 150, 0.25)');
+    sunGlow.addColorStop(1, 'rgba(255, 220, 100, 0.0)');
+    skyCtx.fillStyle = sunGlow;
+    skyCtx.fillRect(0, 0, 512, 512);
+
+    // Painted clouds — white/light-gray ellipses across upper portion
+    const cloudDefs = [
+      { x: 60,  y: 80,  rx: 55, ry: 18, opacity: 0.18 },
+      { x: 160, y: 55,  rx: 70, ry: 22, opacity: 0.30 },
+      { x: 290, y: 70,  rx: 85, ry: 26, opacity: 0.22 },
+      { x: 420, y: 45,  rx: 60, ry: 18, opacity: 0.25 },
+      { x: 470, y: 100, rx: 50, ry: 16, opacity: 0.15 },
+      { x: 100, y: 120, rx: 45, ry: 14, opacity: 0.13 },
+      { x: 240, y: 105, rx: 65, ry: 20, opacity: 0.20 },
+      { x: 370, y: 130, rx: 55, ry: 17, opacity: 0.17 },
+      { x: 500, y: 60,  rx: 40, ry: 13, opacity: 0.12 },
+      { x: 30,  y: 150, rx: 50, ry: 15, opacity: 0.10 },
+    ];
+    for (const c of cloudDefs) {
+      skyCtx.save();
+      skyCtx.globalAlpha = c.opacity;
+      skyCtx.fillStyle = Math.random() > 0.5 ? '#ffffff' : '#e8eef4';
+      skyCtx.beginPath();
+      skyCtx.ellipse(c.x, c.y, c.rx, c.ry, 0, 0, Math.PI * 2);
+      skyCtx.fill();
+      // Second overlapping puff for depth
+      skyCtx.globalAlpha = c.opacity * 0.6;
+      skyCtx.beginPath();
+      skyCtx.ellipse(c.x + c.rx * 0.4, c.y - c.ry * 0.3, c.rx * 0.65, c.ry * 0.8, 0, 0, Math.PI * 2);
+      skyCtx.fill();
+      skyCtx.restore();
+    }
+
+    return new THREE.CanvasTexture(skyCanvas);
+  }
+
+  private createAreaGround(w: number, baseUrl: string): void {
     // === GROUND — flat square ===
     // Build a procedural canvas texture for the ground
     const groundCanvas = document.createElement('canvas');
@@ -896,7 +1040,6 @@ export class BattleScene extends Phaser.Scene {
     const GC = 2048;
 
     // World-specific ground textures
-    const w = this.currentWorld % 4;
     const paintBlotches = (count: number, variants: string[], minR: number, maxR: number, alphaMin = 0.6, alphaMax = 1) => {
       for (let i = 0; i < count; i++) {
         const gx = Math.random() * GC, gy = Math.random() * GC;
@@ -1001,10 +1144,14 @@ export class BattleScene extends Phaser.Scene {
     const groundTexture = new THREE.CanvasTexture(groundCanvas);
     groundTexture.wrapS = THREE.RepeatWrapping;
     groundTexture.wrapT = THREE.RepeatWrapping;
-    groundTexture.repeat.set(12, 12);
+    groundTexture.repeat.set(15.6, 15.6);
 
     // Hilly terrain — segmented plane displaced by getTerrainHeight() so the ground rolls.
-    const groundGeo = new THREE.PlaneGeometry(1000, 1000, 100, 100);
+    // Each area's ground is 1300 wide: 1000 for the area plus 300 more past the outside
+    // edge of the map, so the mountains around the border have ground under them.
+    const [aox, aoz] = BattleScene.AREA_OFFSETS[w];
+    const groundGeo = new THREE.PlaneGeometry(1300, 1300, 130, 130);
+    groundGeo.translate(Math.sign(aox) * 150, -Math.sign(aoz) * 150, 0);
     const positions = groundGeo.attributes.position;
     for (let i = 0; i < positions.count; i++) {
       // After we rotate the plane by -PI/2 around X, local (x, y, z) becomes world (x, z, -y).
@@ -1033,7 +1180,7 @@ export class BattleScene extends Phaser.Scene {
       loader.load(baseUrl + 'textures/grass.jpg', (tex) => {
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(60, 60);
+        tex.repeat.set(78, 78);
         tex.colorSpace = THREE.SRGBColorSpace;
         groundMat.map = tex;
         groundMat.color.set(0xffffff);
@@ -1043,7 +1190,7 @@ export class BattleScene extends Phaser.Scene {
       // Sand — color + normal map.
       loader.load(baseUrl + 'textures/sand.jpg', (tex) => {
         tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(25, 25);
+        tex.repeat.set(32.5, 32.5);
         tex.colorSpace = THREE.SRGBColorSpace;
         groundMat.map = tex;
         groundMat.color.set(0xffffff);
@@ -1051,7 +1198,7 @@ export class BattleScene extends Phaser.Scene {
       });
       loader.load(baseUrl + 'textures/sand_normal.jpg', (nrm) => {
         nrm.wrapS = THREE.RepeatWrapping; nrm.wrapT = THREE.RepeatWrapping;
-        nrm.repeat.set(25, 25);
+        nrm.repeat.set(32.5, 32.5);
         groundMat.normalMap = nrm;
         groundMat.normalScale = new THREE.Vector2(1.2, 1.2);
         groundMat.needsUpdate = true;
@@ -1060,7 +1207,7 @@ export class BattleScene extends Phaser.Scene {
       // Snow world — pure snow ground, no grass.
       loader.load(baseUrl + 'textures/snow.jpg?v=2', (tex) => {
         tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(22, 22);
+        tex.repeat.set(28.6, 28.6);
         tex.colorSpace = THREE.SRGBColorSpace;
         groundMat.map = tex;
         groundMat.color.set(0xffffff);
@@ -1068,7 +1215,7 @@ export class BattleScene extends Phaser.Scene {
       });
       loader.load(baseUrl + 'textures/snow_normal.jpg?v=2', (nrm) => {
         nrm.wrapS = THREE.RepeatWrapping; nrm.wrapT = THREE.RepeatWrapping;
-        nrm.repeat.set(22, 22);
+        nrm.repeat.set(28.6, 28.6);
         groundMat.normalMap = nrm;
         groundMat.normalScale = new THREE.Vector2(0.9, 0.9);
         groundMat.needsUpdate = true;
@@ -1109,10 +1256,12 @@ export class BattleScene extends Phaser.Scene {
       this.scene3d.add(pebble);
     }
 
-    // === WORLD-SPECIFIC MAP OBJECTS ===
-    const worldIdx = this.currentWorld % 4;
+  }
 
-    if (worldIdx === 0) {
+  private createAreaObjects(w: number): void {
+    // === WORLD-SPECIFIC MAP OBJECTS ===
+
+    if (w === 0) {
       // BATTLEGROUND — original map (no roads)
       this.createTrees();
       this.createEiffelTower();
@@ -1120,8 +1269,7 @@ export class BattleScene extends Phaser.Scene {
       this.createBushes();
       this.createLogs();
       this.createGrass();
-      this.createMountains();
-    } else if (worldIdx === 1) {
+    } else if (w === 1) {
       // FOREST — dense trees, lots of logs and bushes, no roads, dark and thick
       this.createTrees();
       this.createTrees();
@@ -1135,81 +1283,19 @@ export class BattleScene extends Phaser.Scene {
       this.createLogs(); // extra fallen logs
       this.createGrass();
       this.createGrass(); // thick undergrowth
-      this.createMountains();
       this.createWorldExtras();
-    } else if (worldIdx === 2) {
+    } else if (w === 2) {
       // DESERT — rocks, no trees, no river, cacti and sand dunes (no roads)
       this.createRocks();
       this.createRocks(); // extra boulders
-      this.createMountains();
       this.createWorldExtras();
       this.createDirtBikeStatue();
     } else {
       // SNOW — some trees, ice rocks, snowmen. NO grass — it's all snow.
       this.createTrees();
       this.createRocks();
-      this.createMountains();
       this.createWorldExtras();
-      this.createSnowfall();
       this.createChristmasTree();
-    }
-
-    // === PICKUPS & ENTITIES (all worlds) ===
-    // Health pickups: pizza in Randomstuff.
-    if (this.currentWorld % 4 === 0) this.createCheese();
-    // Bullet boxes scattered everywhere — every world.
-    this.createAmmo();
-    this.createCompasses();
-    this.createGuns();
-    this.createCars();
-    // Bot count is set from Settings (15–100, default 50)
-    const storedBots = parseInt(localStorage.getItem('fw-bot-count') || '50', 10);
-    const botCount = Math.max(15, Math.min(100, isNaN(storedBots) ? 50 : storedBots));
-    this.createNPCs(this.isMultiplayer ? 0 : botCount);
-
-    // === MULTIPLAYER: setup network + remote players ===
-    if (this.isMultiplayer) {
-      this.setupMultiplayer();
-    }
-
-    // === PLAYER CHARACTER (third person) ===
-    this.createPlayerModel();
-
-    // === SKY === (bear boss created when all NPCs die)
-    this.createClouds();
-
-    // === TOUCH CONTROLS ===
-    this.setupTouchControls();
-
-    // === KEYBOARD CONTROLS ===
-    this.setupKeyboard();
-
-    // === HUD OVERLAY ===
-    this.createHUD();
-
-    // Handle resize
-    const onResize = () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
-      this.camera.updateProjectionMatrix();
-      this.threeRenderer.setSize(window.innerWidth, window.innerHeight);
-    };
-    window.addEventListener('resize', onResize);
-
-    if (this.startLandX !== null && this.startLandZ !== null) {
-      // Carrying over from previous world — drop in at the same spot
-      const lx = this.startLandX;
-      const lz = this.startLandZ;
-      this.playerPos.set(lx, this.getTerrainHeight(lx, lz), lz);
-      if (this.playerModel) this.playerModel.position.set(lx, this.getTerrainHeight(lx, lz), lz);
-      this.startGameLoop();
-      this.spawnCompassesNearPlayer();
-    } else {
-      // Show map screen — player picks landing spot
-      this.showMapScreen(() => {
-        this.startGameLoop();
-        this.spawnCompassesNearPlayer();
-        this.startGlooperIntro();
-      });
     }
   }
 
@@ -1248,60 +1334,70 @@ export class BattleScene extends Phaser.Scene {
     overlay.appendChild(canvas);
 
     const ctx = canvas.getContext('2d')!;
-    const worldSize = 1000; // world goes from -500 to 500
+    const worldSize = 2160; // the big map goes from -1000 to 1000, plus the mountains around it
     const scale = mapSize / worldSize;
     const toMap = (wx: number, wz: number) => ({
       x: (wx + worldSize / 2) * scale,
       y: (wz + worldSize / 2) * scale,
     });
 
-    // Draw ground background — per-world texture with organic blotches
-    const wIdx = this.currentWorld % 4;
+    // Draw ground background — each area of the big map in its own corner
     const palettes: { base: string; variants: string[]; speckles: string[]; wash: string }[] = [
       { base: '#3d6e22', variants: ['#4a7a28', '#336018', '#52872e', '#2e5a15', '#3a6820', '#5c9030', '#68a038'], speckles: ['#2a5a10', '#6b5230', '#88a050'], wash: '#2a5018' }, // battleground
       { base: '#1a3a0e', variants: ['#1e4412', '#2a5518', '#163810', '#224a14', '#0f2a08', '#2e6020', '#3a7028'], speckles: ['#5a3a1a', '#0f2a08', '#6e4a22'], wash: '#0e2805' }, // forest
       { base: '#c8a050', variants: ['#d4aa58', '#ba9040', '#e0b868', '#a88038', '#ccaa55', '#ddc070', '#eac88a'], speckles: ['#8a7050', '#b8924a', '#704828'], wash: '#a07830' }, // desert
       { base: '#e8e8f0', variants: ['#dde0ea', '#f0f0f8', '#ccd0dd', '#e0e4ee', '#d0d8e8', '#f4f4fa', '#ffffff'], speckles: ['#aaccee', '#7a7060', '#b0c8e0'], wash: '#bed0e8' }, // snow
     ];
-    const pal = palettes[wIdx];
-    ctx.fillStyle = pal.base;
+    // Outside the play area (under the border mountains): rocky grey.
+    ctx.fillStyle = '#4e5a4c';
     ctx.fillRect(0, 0, mapSize, mapSize);
-    // Soft large organic blotches for biome mottling
-    for (let i = 0; i < 500; i++) {
-      const bx = Math.random() * mapSize;
-      const by = Math.random() * mapSize;
-      const br = 10 + Math.random() * 90;
-      ctx.globalAlpha = 0.3 + Math.random() * 0.45;
-      ctx.fillStyle = pal.variants[Math.floor(Math.random() * pal.variants.length)];
+    for (let a = 0; a < 4; a++) {
+      const pal = palettes[a];
+      const [ox, oz] = BattleScene.AREA_OFFSETS[a];
+      const tl = toMap(ox - 500, oz - 500);
+      const qs = 1000 * scale;
+      ctx.save();
       ctx.beginPath();
-      ctx.ellipse(bx, by, br, br * (0.5 + Math.random() * 0.9), Math.random() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Meandering paths/cracks/rivulets (biome-appropriate)
-    for (let i = 0; i < 18; i++) {
-      ctx.globalAlpha = 0.25 + Math.random() * 0.2;
-      ctx.strokeStyle = pal.wash;
-      ctx.lineWidth = 1.5 + Math.random() * 3;
-      ctx.beginPath();
-      let cx = Math.random() * mapSize, cy = Math.random() * mapSize;
-      ctx.moveTo(cx, cy);
-      const segs = 6 + Math.floor(Math.random() * 8);
-      let ang = Math.random() * Math.PI * 2;
-      for (let s = 0; s < segs; s++) {
-        ang += (Math.random() - 0.5) * 1.1;
-        cx += Math.cos(ang) * (15 + Math.random() * 40);
-        cy += Math.sin(ang) * (15 + Math.random() * 40);
-        ctx.lineTo(cx, cy);
+      ctx.rect(tl.x, tl.y, qs, qs);
+      ctx.clip();
+      ctx.fillStyle = pal.base;
+      ctx.fillRect(tl.x, tl.y, qs, qs);
+      // Soft organic blotches for biome mottling
+      for (let i = 0; i < 160; i++) {
+        const bx = tl.x + Math.random() * qs;
+        const by = tl.y + Math.random() * qs;
+        const br = (10 + Math.random() * 90) * 0.55;
+        ctx.globalAlpha = 0.3 + Math.random() * 0.45;
+        ctx.fillStyle = pal.variants[Math.floor(Math.random() * pal.variants.length)];
+        ctx.beginPath();
+        ctx.ellipse(bx, by, br, br * (0.5 + Math.random() * 0.9), Math.random() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
       }
-      ctx.stroke();
-    }
-    // Tiny speckles (grass blades / ice / pebbles)
-    ctx.globalAlpha = 0.7;
-    for (let i = 0; i < 1400; i++) {
-      const sx = Math.random() * mapSize;
-      const sy = Math.random() * mapSize;
-      ctx.fillStyle = pal.speckles[Math.floor(Math.random() * pal.speckles.length)];
-      ctx.fillRect(sx, sy, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      // Meandering paths/cracks/rivulets
+      for (let i = 0; i < 6; i++) {
+        ctx.globalAlpha = 0.25 + Math.random() * 0.2;
+        ctx.strokeStyle = pal.wash;
+        ctx.lineWidth = 1.5 + Math.random() * 2;
+        ctx.beginPath();
+        let cx = tl.x + Math.random() * qs, cy = tl.y + Math.random() * qs;
+        ctx.moveTo(cx, cy);
+        const segs = 6 + Math.floor(Math.random() * 8);
+        let ang = Math.random() * Math.PI * 2;
+        for (let sg = 0; sg < segs; sg++) {
+          ang += (Math.random() - 0.5) * 1.1;
+          cx += Math.cos(ang) * (8 + Math.random() * 22);
+          cy += Math.sin(ang) * (8 + Math.random() * 22);
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+      // Tiny speckles
+      ctx.globalAlpha = 0.7;
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = pal.speckles[Math.floor(Math.random() * pal.speckles.length)];
+        ctx.fillRect(tl.x + Math.random() * qs, tl.y + Math.random() * qs, 1 + Math.random() * 2, 1 + Math.random() * 2);
+      }
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
     // Soft vignette for depth
@@ -1408,8 +1504,8 @@ export class BattleScene extends Phaser.Scene {
       const wx = (mx / scale) - worldSize / 2;
       const wz = (my / scale) - worldSize / 2;
       // Clamp to world bounds
-      const cx = Math.max(-450, Math.min(450, wx));
-      const cz = Math.max(-450, Math.min(450, wz));
+      const cx = Math.max(-950, Math.min(950, wx));
+      const cz = Math.max(-950, Math.min(950, wz));
       overlay.remove();
       // Place player directly at chosen spot — no T-Rex ride
       this.playerPos.set(cx, this.getTerrainHeight(cx, cz), cz);
@@ -1501,13 +1597,12 @@ export class BattleScene extends Phaser.Scene {
       this.playerHealthBar.lookAt(this.camera.position);
       // Spawn NPCs based on game mode (no boss — there's no boss in this game).
       const aliveCount = this.npcs.filter(n => !n.dead).length;
-      const isSnowWorld = this.currentWorld % 4 === 3;
-      const aliveSnowmen = isSnowWorld ? this.snowmen.filter(s => s.hp > 0).length : 0;
+      const aliveSnowmen = this.snowmen.filter(s => s.hp > 0).length;
       const totalAlive = aliveCount + aliveSnowmen;
       if (this.aliveText) {
         this.aliveText.textContent = `Alive: ${totalAlive}`;
       }
-      // Win when all NPCs (and snowmen in the snow world) are dead
+      // Win when all NPCs and snowmen on the whole map are dead
       if (totalAlive === 0) {
         this.showVictory();
       }
@@ -1569,6 +1664,8 @@ export class BattleScene extends Phaser.Scene {
       this.updateSnowmen(dt);
       // Evil hedgehogs charge
       this.updateEvilHedgehogs(dt);
+      // Which part of the big map are we in? (sky, fog, snow, far-away scenery)
+      this.updateArea(dt);
 
       this.threeRenderer.render(this.scene3d, this.camera);
     };
@@ -2099,8 +2196,56 @@ export class BattleScene extends Phaser.Scene {
     this.scene3d.add(this.snowParticles);
   }
 
+  // Walking around the big map: the sky, fog and snowfall change with the area you're in,
+  // the sun and sky follow you, and areas far away are hidden so the game stays fast.
+  private updateArea(dt: number): void {
+    const px = this.playerPos.x, pz = this.playerPos.z;
+    const area = BattleScene.areaAt(px, pz);
+    if (area !== this.currentWorld) {
+      this.currentWorld = area;
+      if (this.skyMesh) {
+        const m = this.skyMesh.material as THREE.MeshBasicMaterial;
+        m.map = this.skyTextures[area];
+        m.needsUpdate = true;
+      }
+    }
+    // Fog colour slides smoothly toward the new area's colour.
+    const fog = this.scene3d.fog as THREE.FogExp2 | null;
+    if (fog) fog.color.lerp(new THREE.Color(BattleScene.AREA_FOGS[area]), Math.min(1, dt * 1.5));
+    if (this.skyMesh) this.skyMesh.position.copy(this.camera.position);
+    if (this.sunLight) {
+      this.sunLight.position.set(px + 40, this.playerPos.y + 60, pz + 20);
+      this.sunLight.target.position.set(px, this.playerPos.y, pz);
+    }
+    this.cullTimer -= dt;
+    if (this.cullTimer <= 0) {
+      this.cullTimer = 0.3;
+      // Trees, rocks, bushes etc. far away are hidden (big things stay visible from further).
+      for (const it of this.sceneryItems) {
+        const dx = it.x - px, dz = it.z - pz;
+        it.obj.visible = dx * dx + dz * dz < it.r2;
+      }
+      // Pickups too far away to see are hidden.
+      const R2 = 320 * 320;
+      const cull = (list: { group: THREE.Object3D; picked: boolean }[]) => {
+        for (const p of list) {
+          if (p.picked) continue;
+          const dx = p.group.position.x - px, dz = p.group.position.z - pz;
+          p.group.visible = dx * dx + dz * dz < R2;
+        }
+      };
+      cull(this.ammoPickups);
+      cull(this.compassPickups);
+      cull(this.gunPickups);
+      cull(this.cheesePickups);
+    }
+  }
+
   private updateSnowfall(dt: number): void {
     if (!this.snowParticles) return;
+    // It only snows in the Snow area.
+    this.snowParticles.visible = this.currentWorld === 3;
+    if (!this.snowParticles.visible) return;
     const positions = this.snowParticles.geometry.attributes.position as THREE.BufferAttribute;
     const arr = positions.array as Float32Array;
     const px = this.playerPos.x;
@@ -3139,11 +3284,15 @@ export class BattleScene extends Phaser.Scene {
     const pineMat = new THREE.MeshStandardMaterial({ color: 0x1a3a12, roughness: 0.9 });
     const pineTrunkMat = new THREE.MeshStandardMaterial({ color: 0x3a2a10, roughness: 1 });
 
-    for (let i = 0; i < 30; i++) {
-      const angle = (i / 30) * Math.PI * 2;
-      const dist = 350 + Math.random() * 100;
-      const x = Math.cos(angle) * dist;
-      const z = Math.sin(angle) * dist;
+    // Mountains all the way around the outside edge of the big map.
+    const MTN = 72;
+    for (let i = 0; i < MTN; i++) {
+      const t = (i / MTN) * 4;
+      const side = Math.floor(t);
+      const along = -1000 + (t - side) * 2000;
+      const edge = 1015 + Math.random() * 50;
+      const x = side === 0 ? along : side === 1 ? edge : side === 2 ? -along : -edge;
+      const z = side === 0 ? -edge : side === 1 ? along : side === 2 ? edge : -along;
       const h = 40 + Math.random() * 50;
       const r = 20 + Math.random() * 20;
 
@@ -3310,11 +3459,8 @@ export class BattleScene extends Phaser.Scene {
         const x = (Math.random() - 0.5) * 400;
         const z = (Math.random() - 0.5) * 400;
         const y = 1 + Math.random() * 4;
-        const light = new THREE.PointLight(0xaaff44, 0.5, 8);
-        light.position.set(x, y, z);
-        this.scene3d.add(light);
         const dot = new THREE.Mesh(new THREE.SphereGeometry(0.08, 4, 4), new THREE.MeshBasicMaterial({ color: 0xccff66 }));
-        dot.position.copy(light.position);
+        dot.position.set(x, y, z);
         this.scene3d.add(dot);
       }
     } else if (w === 2) {
@@ -3601,10 +3747,6 @@ export class BattleScene extends Phaser.Scene {
         const door = new THREE.Mesh(new THREE.BoxGeometry(1, 2.2, 0.1), new THREE.MeshStandardMaterial({ color: 0x4a3a2a }));
         door.position.set(0, 1.1, 2.05);
         cabin.add(door);
-        // Window light
-        const windowLight = new THREE.PointLight(0xffaa44, 1, 10);
-        windowLight.position.set(0, 2, 0);
-        cabin.add(windowLight);
         cabin.position.set(x, 0, z);
         cabin.rotation.y = Math.random() * Math.PI * 2;
         this.scene3d.add(cabin);
@@ -4839,7 +4981,7 @@ export class BattleScene extends Phaser.Scene {
     const bbBlack = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.4, roughness: 0.5 });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x6a4420, roughness: 0.85, metalness: 0.05 });
 
-    for (let i = 0; i < 80; i++) {
+    for (let i = 0; i < 150; i++) {
       const group = new THREE.Group();
 
       // BB gun body — slim rectangular receiver
@@ -5171,9 +5313,9 @@ export class BattleScene extends Phaser.Scene {
   // Compasses lying around every world. Pick one up, select it, and its needle
   // points to the nearest bot.
   private createCompasses(): void {
-    for (let i = 0; i < 200; i++) {
-      const x = (Math.random() - 0.5) * 900;
-      const z = (Math.random() - 0.5) * 900;
+    for (let i = 0; i < 320; i++) {
+      const x = (Math.random() - 0.5) * 1900;
+      const z = (Math.random() - 0.5) * 1900;
       if (this.isOnRoad(x, z)) continue;
       this.addCompassPickup(x, z);
     }
@@ -5238,7 +5380,7 @@ export class BattleScene extends Phaser.Scene {
       const d2 = dx * dx + dz * dz;
       if (d2 < bestD2) { bestD2 = d2; best = n.mesh.position; }
     }
-    if (this.currentWorld % 4 === 3) {
+    {
       for (const s of this.snowmen) {
         if (s.hp <= 0) continue;
         const dx = s.mesh.position.x - px, dz = s.mesh.position.z - pz;
@@ -5306,7 +5448,7 @@ export class BattleScene extends Phaser.Scene {
     const brassMat = new THREE.MeshStandardMaterial({ color: 0xddaa44, roughness: 0.3, metalness: 0.85 });
     const leadMat = new THREE.MeshStandardMaterial({ color: 0xb8b8c0, roughness: 0.4, metalness: 0.7 });
 
-    for (let i = 0; i < 150; i++) {
+    for (let i = 0; i < 260; i++) {
       const group = new THREE.Group();
 
       // Crate body
@@ -5347,8 +5489,8 @@ export class BattleScene extends Phaser.Scene {
       tag.position.set(0, 0.7, 0.23);
       group.add(tag);
 
-      const ax = (Math.random() - 0.5) * 900;
-      const az = (Math.random() - 0.5) * 900;
+      const ax = (Math.random() - 0.5) * 1900;
+      const az = (Math.random() - 0.5) * 1900;
       if (this.isOnRoad(ax, az)) continue;
       group.position.set(ax, this.getTerrainHeight(ax, az), az);
       group.rotation.y = Math.random() * Math.PI * 2;
@@ -5599,8 +5741,8 @@ export class BattleScene extends Phaser.Scene {
       const safePz = this.startLandZ ?? 0;
       let x = 0, z = 0;
       for (let tries = 0; tries < 20; tries++) {
-        x = (Math.random() - 0.5) * 800;
-        z = (Math.random() - 0.5) * 800;
+        x = (Math.random() - 0.5) * 1800;
+        z = (Math.random() - 0.5) * 1800;
         const dx = x - safePx;
         const dz = z - safePz;
         if (dx * dx + dz * dz > 80 * 80) break; // far enough — done
@@ -5638,7 +5780,6 @@ export class BattleScene extends Phaser.Scene {
   private createCars(): void {
     const worldType = this.currentWorld % 4;
     if (worldType === 2) { this.createDesertAnimals(); return; }
-    if (worldType === 3) { this.createSnowAnimals(); return; }
     if (worldType === 1) { this.createForestAnimals(); return; }
     // Randomstuff (world 0): no rideable animals.
   }
@@ -5950,10 +6091,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createDesertAnimals(): void {
-    for (let i = 0; i < 5; i++) this.createAnimalRide('lion', 0xc8a050, 0xe0c880, 2.2, 20);
-    for (let i = 0; i < 5; i++) this.createAnimalRide('camel', 0xc4a060, 0xd8c090, 2.5, 14);
-    for (let i = 0; i < 5; i++) this.createAnimalRide('zebra', 0xeeeeee, 0xdddddd, 2.0, 22);
-    for (let i = 0; i < 5; i++) this.createAnimalRide('buffalo', 0x3a2a1a, 0x5a4a3a, 2.3, 16);
     // Dirt bikes
     const bikeColors = [0xcc2200, 0x0066cc, 0xff6600, 0x22aa22, 0xeeee00, 0x8800cc];
     for (let i = 0; i < 6; i++) this.createDirtBike(bikeColors[i]);
@@ -6279,9 +6416,6 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createForestAnimals(): void {
-    for (let i = 0; i < 5; i++) this.createAnimalRide('bear', 0x5a3a1a, 0x7a5a3a, 2.2, 14);
-    for (let i = 0; i < 5; i++) this.createAnimalRide('wolf', 0x6a6a6a, 0x9a9a9a, 1.8, 24);
-    for (let i = 0; i < 5; i++) this.createAnimalRide('deer', 0x9a7040, 0xc8a870, 2.0, 22);
     // Quads (ATVs) — parked around the forest, mount with C key.
     const quadColors = [0xcc2222, 0x2266cc, 0x44aa44, 0xee9911, 0x222222, 0xaa22cc, 0xffdd44, 0x44ddff, 0xff66bb, 0x88ff44, 0xffffff, 0x884422];
     for (let i = 0; i < 16; i++) this.createQuad(quadColors[i % quadColors.length]);
@@ -6495,11 +6629,6 @@ export class BattleScene extends Phaser.Scene {
     });
   }
 
-  private createSnowAnimals(): void {
-    for (let i = 0; i < 5; i++) this.createAnimalRide('bear', 0xf0f0f0, 0xffffff, 2.4, 14);
-    for (let i = 0; i < 5; i++) this.createAnimalRide('wolf', 0xd8d8d8, 0xf0f0f0, 1.8, 24);
-    for (let i = 0; i < 5; i++) this.createAnimalRide('reindeer', 0x8a6a4a, 0xb09070, 2.1, 20);
-  }
 
   private updateCars(dt: number): void {
     // NPCs look for nearby empty cars to drive
@@ -6599,7 +6728,7 @@ export class BattleScene extends Phaser.Scene {
         car.mesh.position.z += car.vz * dt;
         car.mesh.position.y = this.getTerrainHeight(car.mesh.position.x, car.mesh.position.z);
         car.mesh.rotation.y = Math.atan2(car.vx, car.vz);
-        if (Math.abs(car.mesh.position.x) > 400 || Math.abs(car.mesh.position.z) > 400) {
+        if (Math.abs(car.mesh.position.x) > 900 || Math.abs(car.mesh.position.z) > 900) {
           car.wanderAngle += Math.PI;
           car.wanderTimer = 3 + Math.random() * 4;
         }
@@ -6647,20 +6776,20 @@ export class BattleScene extends Phaser.Scene {
         car.mesh.position.y = this.getTerrainHeight(car.mesh.position.x, car.mesh.position.z);
         car.mesh.rotation.y = Math.atan2(car.vx, car.vz);
         // Turn around if approaching world edge
-        if (Math.abs(car.mesh.position.x) > 400 || Math.abs(car.mesh.position.z) > 400) {
+        if (Math.abs(car.mesh.position.x) > 900 || Math.abs(car.mesh.position.z) > 900) {
           car.wanderAngle += Math.PI;
           car.wanderTimer = 3 + Math.random() * 4;
         }
       }
 
       // Bounce off world edges
-      if (Math.abs(car.mesh.position.x) > 450) {
+      if (Math.abs(car.mesh.position.x) > 950) {
         car.vx *= -1;
-        car.mesh.position.x = Math.sign(car.mesh.position.x) * 449;
+        car.mesh.position.x = Math.sign(car.mesh.position.x) * 949;
       }
-      if (Math.abs(car.mesh.position.z) > 450) {
+      if (Math.abs(car.mesh.position.z) > 950) {
         car.vz *= -1;
-        car.mesh.position.z = Math.sign(car.mesh.position.z) * 449;
+        car.mesh.position.z = Math.sign(car.mesh.position.z) * 949;
       }
 
       // Car/T-Rex/quad squishing disabled
@@ -7335,7 +7464,7 @@ export class BattleScene extends Phaser.Scene {
       roughness: 1,
     });
 
-    for (let i = 0; i < 100; i++) {
+    for (let i = 0; i < 180; i++) {
       const group = new THREE.Group();
       const puffs = 5 + Math.floor(Math.random() * 6);
       const cloudW = 4 + Math.random() * 8;
@@ -7370,9 +7499,9 @@ export class BattleScene extends Phaser.Scene {
       }
       group.scale.setScalar(cloudScale);
       group.position.set(
-        (Math.random() - 0.5) * 1200,
+        (Math.random() - 0.5) * 2400,
         35 + Math.random() * 30,
-        (Math.random() - 0.5) * 1200
+        (Math.random() - 0.5) * 2400
       );
       this.scene3d.add(group);
     }
@@ -8325,8 +8454,8 @@ export class BattleScene extends Phaser.Scene {
     }
 
     // Clamp to world bounds (square)
-    this.playerPos.x = Math.max(-490, Math.min(490, this.playerPos.x));
-    this.playerPos.z = Math.max(-490, Math.min(490, this.playerPos.z));
+    this.playerPos.x = Math.max(-990, Math.min(990, this.playerPos.x));
+    this.playerPos.z = Math.max(-990, Math.min(990, this.playerPos.z));
 
     // Update player model position and facing — follow terrain or climb tower
     let terrainY = this.getTerrainHeight(this.playerPos.x, this.playerPos.z);
@@ -8689,8 +8818,8 @@ export class BattleScene extends Phaser.Scene {
       npc.mesh.position.z += npc.vz * dt;
       npc.mesh.position.y = this.getTerrainHeight(npc.mesh.position.x, npc.mesh.position.z) + (npc.jumpY ?? 0);
 
-      if (Math.abs(npc.mesh.position.x) > 450) npc.vx *= -1;
-      if (Math.abs(npc.mesh.position.z) > 450) npc.vz *= -1;
+      if (Math.abs(npc.mesh.position.x) > 950) npc.vx *= -1;
+      if (Math.abs(npc.mesh.position.z) > 950) npc.vz *= -1;
 
       // Smooth face movement direction — skip when engaging (combat branch sets facing toward target)
       const targetSpeed = Math.sqrt(npc.vx * npc.vx + npc.vz * npc.vz);
@@ -8897,32 +9026,26 @@ export class BattleScene extends Phaser.Scene {
     this.coinsEarned += 100;
     const totalCoins = addCoins(this.coinsEarned);
 
-    const nextWorld = (this.currentWorld + 1) % 4;
-    const nextWorldName = BattleScene.worldNames[nextWorld];
-
     const overlay = document.createElement('div');
     overlay.id = 'game-over';
     overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999';
     overlay.innerHTML = `
       <div style="color:#44ff44;font:bold 72px Arial;text-shadow:0 0 20px #00ff00,0 0 40px #00aa00;margin-bottom:20px">VICTORY!</div>
-      <div style="color:#cccccc;font:24px Arial;margin-bottom:10px">You cleared the ${BattleScene.worldNames[this.currentWorld % 4]}!</div>
+      <div style="color:#cccccc;font:24px Arial;margin-bottom:10px">You beat everyone on the whole map!</div>
       <div style="color:#ffdd00;font:bold 32px Arial;text-shadow:0 0 10px #ffaa00;margin-bottom:8px">+100 coins!</div>
       <div style="color:#ffdd00;font:16px Arial;margin-bottom:20px">Total: ${totalCoins} coins</div>
-      <div style="color:#88ccff;font:bold 28px Arial;margin-bottom:30px">Next: ${nextWorldName} World</div>
-      <button id="go-next" style="padding:15px 40px;background:#4488cc;color:white;border:2px solid white;border-radius:10px;font:bold 22px Arial;cursor:pointer;margin:8px">NEXT WORLD →</button>
+      <button id="go-next" style="padding:15px 40px;background:#4488cc;color:white;border:2px solid white;border-radius:10px;font:bold 22px Arial;cursor:pointer;margin:8px">PLAY AGAIN</button>
       <button id="go-quit" style="padding:15px 40px;background:#444;color:white;border:2px solid white;border-radius:10px;font:bold 22px Arial;cursor:pointer;margin:8px">QUIT</button>
     `;
     document.body.appendChild(overlay);
 
     document.getElementById('go-next')!.addEventListener('click', () => {
       overlay.remove();
-      this.currentWorld = nextWorld;
       this.shutdown();
       this.scene.restart({
         characterKey: this.selectedCharKey,
         characterName: this.selectedCharName,
         mode: this.gameMode,
-        world: nextWorld,
       });
     });
     document.getElementById('go-quit')!.addEventListener('click', () => {
@@ -9441,9 +9564,6 @@ export class BattleScene extends Phaser.Scene {
       <div id="hud-alive" style="position:absolute;top:${mob?'calc(env(safe-area-inset-top, 10px) + 76px)':'104px'};left:15px;color:#ff8844;font:bold ${mob?16:20}px Arial;text-shadow:2px 2px 4px black;-webkit-user-select:none">
         Alive: 20
       </div>
-      <div id="hud-world" style="position:absolute;top:${mob?'calc(env(safe-area-inset-top, 10px) + 100px)':'132px'};left:15px;color:#88ccff;font:bold ${mob?14:18}px Arial;text-shadow:2px 2px 4px black;-webkit-user-select:none;cursor:pointer;pointer-events:auto">
-        ${BattleScene.worldNames[this.currentWorld % 4]} World
-      </div>
       <div id="hud-pickup" style="position:absolute;top:35%;left:50%;transform:translate(-50%,0);color:#ffffff;font:bold ${mob?20:22}px Arial;text-shadow:2px 2px 6px black;opacity:0;transition:opacity 0.3s;-webkit-user-select:none">
       </div>
       <button id="hud-pause" style="position:absolute;top:${mob?'env(safe-area-inset-top, 10px)':'15px'};right:15px;padding:${mob?'8px 16px':'10px 22px'};background:rgba(40,90,200,0.8);color:white;border:2px solid white;border-radius:8px;font:bold ${mob?14:18}px Arial;cursor:pointer;z-index:100;-webkit-user-select:none;pointer-events:auto">PAUSE</button>
@@ -9484,18 +9604,6 @@ export class BattleScene extends Phaser.Scene {
     pauseBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       this.togglePause();
-    });
-    // Click world name to switch to next world
-    const worldDiv = document.getElementById('hud-world')!;
-    worldDiv.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const nextWorld = (this.currentWorld + 1) % 4;
-      const lx = this.playerPos.x;
-      const lz = this.playerPos.z;
-      const la = this.lookAngle;
-      const lp = this.lookPitch;
-      this.shutdown();
-      this.scene.restart({ world: nextWorld, landX: lx, landZ: lz, lookAngle: la, lookPitch: lp });
     });
     // Also listen for Escape to exit pointer lock so user can click pause
     document.addEventListener('pointerlockchange', () => {
