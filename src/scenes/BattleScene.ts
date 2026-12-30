@@ -4267,15 +4267,29 @@ export class BattleScene extends Phaser.Scene {
       } else if (isJef) {
         // Jeff (green arms, orange head, yellow legs). About 1.6 tall in every sheet.
         // Start: faces you, opens his big mouth, then the user's hand turns him round.
-        chomp = anim('intro.png', 24, 13, 2, 2.186, 1.798);
-        introSeq = [0, 0, 0, ...Array.from({ length: 24 }, (_, i) => i), 23, 23];
+        if (isEvolved('char-jef')) {
+          // Mega Jeff start (seen from above): nobody there, he drops in from the top, the
+          // user's hand sets him down and he settles. All frames keep the camera's framing,
+          // so the sheet is tall; his last frame is 0.512 of it -> 1.6 tall.
+          chomp = anim('mega_intro.png', 13, 8, 2, 2.923, 3.137);
+          introSeq = [0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10, 11, 12, 12];
+        } else {
+          chomp = anim('intro.png', 24, 13, 2, 2.186, 1.798);
+          introSeq = [0, 0, 0, ...Array.from({ length: 24 }, (_, i) => i), 23, 23];
+        }
         // Walk: seen from behind and above.
-        walk = anim('walk.png', 6, 6, 1, 2.297, 1.856);
+        walk = isEvolved('char-jef')
+          ? anim('mega_walk.png', 4, 4, 1, 2.299, 1.812) // Mega Jeff: the user's finger slides him along
+          : anim('walk.png', 6, 6, 1, 2.297, 1.856);
         // Death: arms flop, his mouth falls off, he crumples face-down into a heap.
-        death = anim('death.png', 12, 12, 1, 2.207, 1.655);
+        death = isEvolved('char-jef')
+          ? anim('mega_death.png', 11, 11, 1, 2.218, 1.649) // Mega Jeff: the hand squashes him flat into a heap
+          : anim('death.png', 12, 12, 1, 2.207, 1.655);
         // Backflip (the user's hand and sleeve cut out). Frames centred; his feet in frame 0
         // are 0.093 up the frame.
-        flip = anim('flip.png', 13, 11, 2, 2.702, 1.966, 0.5, 0.093);
+        flip = isEvolved('char-jef')
+          ? anim('mega_flip.png', 14, 11, 2, 3.183, 2.381, 0.5, 0.163) // Mega Jeff: the hand flips him over and back
+          : anim('flip.png', 13, 11, 2, 2.702, 1.966, 0.5, 0.093);
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
