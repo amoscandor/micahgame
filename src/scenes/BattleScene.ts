@@ -4265,7 +4265,7 @@ export class BattleScene extends Phaser.Scene {
           ? anim('mega_death.png', 10, 9, 2, 2.03, 0.97) // Mega Suly: face falls off, crumples to a crumb
           : anim('death.png', 20, 6, 4, 3.09, 0.95);
       } else if (isJef) {
-        // Jef (green arms, orange head, yellow legs). About 1.6 tall in every sheet.
+        // Jeff (green arms, orange head, yellow legs). About 1.6 tall in every sheet.
         // Start: faces you, opens his big mouth, then the user's hand turns him round.
         chomp = anim('intro.png', 24, 13, 2, 2.186, 1.798);
         introSeq = [0, 0, 0, ...Array.from({ length: 24 }, (_, i) => i), 23, 23];

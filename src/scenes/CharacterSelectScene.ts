@@ -19,7 +19,7 @@ export const CHARACTERS: CharacterData[] = [
   { key: 'char-hoursey', name: 'Horsey', gender: 'boy' },
   { key: 'char-bob', name: 'Bob', gender: 'boy' },
   { key: 'char-suly', name: 'Suly', gender: 'girl' },
-  { key: 'char-jef', name: 'Jef', gender: 'boy' },
+  { key: 'char-jef', name: 'Jeff', gender: 'boy' },
 ];
 
 // Evolving stop-motions the user made (sheet of frames, played on the select screen).
@@ -31,7 +31,7 @@ const EVOLVE_FILMS: Record<string, EvolveFilm> = {
   'char-bob': { file: 'assets/characters/bob/evolve.png', frames: 41, frameWidth: 230, frameHeight: 256, fps: 10 },
   // Suly gets bigger eyes and a big smile and becomes Mega Suly.
   'char-suly': { file: 'assets/characters/suly/evolve.png', frames: 9, frameWidth: 432, frameHeight: 256, fps: 4 },
-  // Jef grows purple and blue arms and a big swirly mouth.
+  // Jeff grows purple and blue arms and a big swirly mouth.
   'char-jef': { file: 'assets/characters/jef/evolve.png', frames: 17, frameWidth: 361, frameHeight: 256, fps: 5 },
 };
 
