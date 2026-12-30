@@ -4110,7 +4110,9 @@ export class BattleScene extends Phaser.Scene {
         chomp = anim('intro.png', 11, 6, 2, 1.59, 1.48);
         introSeq = [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 10];
         // Walk: wiggles along, seen from behind (about 0.92 tall, same as her back view).
-        walk = anim('walk.png', 8, 8, 1, 1.6, 1.08);
+        walk = isEvolved('char-suly')
+          ? anim('mega_walk.png', 5, 5, 1, 1.71, 1.08) // Mega Suly: purple swirls, seen from behind
+          : anim('walk.png', 8, 8, 1, 1.6, 1.08);
         // Backflip (the user's hand cut out). Frames are centred on her, so her bottom in
         // frame 0 is 0.155 up the frame; 0.69 of the frame tall -> 0.92 like her back view.
         flip = anim('flip.png', 12, 12, 1, 1.87, 1.33, 0.5, 0.155);
