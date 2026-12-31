@@ -4321,7 +4321,10 @@ export class BattleScene extends Phaser.Scene {
           : anim('stand.png', 1, 1, 1, 1.27, 1.4);
       } else {
         // Sizes keep him 1.8 tall from behind in every sheet (each photo set was framed differently).
-        walk = anim('walk.png', 12, 12, 1, 1.325, 1.8, 0.513);
+        walk = isEvolved('char-hoursey')
+          // Super Horsey: his own walk from behind (green shirt and the user's plaid sleeve).
+          ? anim('super_walk.png', 6, 6, 1, 1.771, 1.8, 0.4)
+          : anim('walk.png', 12, 12, 1, 1.325, 1.8, 0.513);
         // Pops in, looks right at you up close, then turns around.
         chomp = anim('intro.png', 25, 9, 3, 3.239, 1.851, 0.568);
         // Looks up and sinks down out of sight (frame 17 is the empty slot: he's gone).
