@@ -47,7 +47,7 @@ export function portraitKey(charKey: string): string {
 }
 
 // What the evolved form is called. Mega Bob, Mega Suly, Mega Jeff and Super Horsey (the user named them); the rest are Ultra.
-const EVOLVED_TITLES: Record<string, string> = { 'char-bob': 'Mega', 'char-suly': 'Mega', 'char-jef': 'Mega', 'char-hoursey': 'Super' };
+const EVOLVED_TITLES: Record<string, string> = { 'char-bob': 'Mega', 'char-suly': 'Mega', 'char-jef': 'Mega', 'char-hoursey': 'Super', 'char-eesu': 'Mega' };
 export function evolvedTitle(charKey: string): string {
   return EVOLVED_TITLES[charKey] ?? 'Ultra';
 }
