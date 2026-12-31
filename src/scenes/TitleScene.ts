@@ -102,7 +102,7 @@ export class TitleScene extends Phaser.Scene {
       this.anims.create({
         key: 'title-glooper-chomp',
         frames: this.anims.generateFrameNumbers('title-glooper', { frames: [0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 9, 9] }),
-        frameRate: 6,
+        frameRate: 12,
         repeat: -1,
       });
     }
