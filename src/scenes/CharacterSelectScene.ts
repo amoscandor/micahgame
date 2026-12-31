@@ -34,6 +34,8 @@ const EVOLVE_FILMS: Record<string, EvolveFilm> = {
   'char-suly': { file: 'assets/characters/suly/evolve.png', frames: 9, frameWidth: 432, frameHeight: 256, fps: 4 },
   // Jeff grows purple and blue arms and a big swirly mouth.
   'char-jef': { file: 'assets/characters/jef/evolve.png', frames: 17, frameWidth: 361, frameHeight: 256, fps: 5 },
+  // Eesu grows an eye, a hat and a mouth (18 photos).
+  'char-eesu': { file: 'assets/characters/eesu/evolve.png', frames: 18, frameWidth: 230, frameHeight: 256, fps: 5 },
 };
 
 

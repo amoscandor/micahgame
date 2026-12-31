@@ -46,6 +46,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('char-jef', 'assets/characters/jef/portrait.png');
     this.load.image('char-jef-ultra', 'assets/characters/jef/ultra_portrait.png');
     this.load.image('char-eesu', 'assets/characters/eesu/portrait.png');
+    this.load.image('char-eesu-ultra', 'assets/characters/eesu/ultra_portrait.png');
     this.load.image('char-hoursey-ultra', 'assets/characters/hoursey/ultra_portrait.png');
     this.load.image('char-suly', 'assets/characters/suly/portrait.png');
 
