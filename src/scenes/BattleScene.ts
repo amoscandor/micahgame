@@ -4296,14 +4296,27 @@ export class BattleScene extends Phaser.Scene {
         // Start: Eesu wiggles in from the right of the photo, squishes about and rolls into a
         // ball. Frames keep the camera framing; the final ball is 0.568 of the frame tall and
         // sits at 0.254 across.
-        chomp = anim('intro.png', 19, 7, 3, 3.199, 1.585, 0.254, 0);
-        introSeq = [0, 0, ...Array.from({ length: 19 }, (_, i) => i), 18, 18];
+        if (isEvolved('char-eesu')) {
+          // Mega Eesu's start: looks right at you, then turns round to face away. Each photo
+          // scaled to the same body width and stood on the floor, about 1.4 tall.
+          chomp = anim('mega_intro.png', 8, 8, 1, 1.211, 1.5);
+          introSeq = [0, 0, 0, 1, 2, 3, 4, 4, 4, 5, 6, 7, 7, 7];
+        } else {
+          chomp = anim('intro.png', 19, 7, 3, 3.199, 1.585, 0.254, 0);
+          introSeq = [0, 0, ...Array.from({ length: 19 }, (_, i) => i), 18, 18];
+        }
         walk = anim('walk.png', 4, 4, 1, 1.457, 1.164);
         // Death: squishes down flat into a pancake.
-        death = anim('death.png', 7, 7, 1, 1.826, 0.984);
+        death = isEvolved('char-eesu')
+          // Mega Eesu: his hat, eye and mouth come off, then he squashes flat into a pancake.
+          ? anim('mega_death.png', 12, 12, 1, 2.065, 1.47)
+          : anim('death.png', 7, 7, 1, 1.826, 0.984);
         // Backflip: the user's hand flips Eesu over, then Eesu flattens and rolls back up.
         // Each frame is scaled to the same size (the camera zoomed in and out).
-        flip = anim('flip.png', 20, 14, 2, 1.508, 1.331, 0.5, 0.162);
+        flip = isEvolved('char-eesu')
+          // Mega Eesu: the user's hand flips him over (hand cut out), about 1.4 tall.
+          ? anim('mega_flip.png', 10, 10, 1, 1.603, 1.64, 0.5, 0.063)
+          : anim('flip.png', 20, 14, 2, 1.508, 1.331, 0.5, 0.162);
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
