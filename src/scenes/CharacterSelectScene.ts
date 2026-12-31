@@ -31,11 +31,11 @@ const EVOLVE_FILMS: Record<string, EvolveFilm> = {
   // Bob crumples, gets reshaped with big eyes, angry eyebrows and fangs, then walks off.
   'char-bob': { file: 'assets/characters/bob/evolve.png', frames: 41, frameWidth: 230, frameHeight: 256, fps: 10 },
   // Suly gets bigger eyes and a big smile and becomes Mega Suly.
-  'char-suly': { file: 'assets/characters/suly/evolve.png', frames: 9, frameWidth: 432, frameHeight: 256, fps: 4 },
+  'char-suly': { file: 'assets/characters/suly/evolve.png', frames: 9, frameWidth: 432, frameHeight: 256, fps: 8 },
   // Jeff grows purple and blue arms and a big swirly mouth.
   'char-jef': { file: 'assets/characters/jef/evolve.png', frames: 17, frameWidth: 361, frameHeight: 256, fps: 5 },
   // Eesu grows an eye, a hat and a mouth (18 photos).
-  'char-eesu': { file: 'assets/characters/eesu/evolve.png', frames: 18, frameWidth: 230, frameHeight: 256, fps: 5 },
+  'char-eesu': { file: 'assets/characters/eesu/evolve.png', frames: 18, frameWidth: 230, frameHeight: 256, fps: 10 },
 };
 
 
