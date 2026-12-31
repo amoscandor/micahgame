@@ -11,7 +11,7 @@ export interface CharacterData {
 }
 
 // Only the user's own characters are playable (they asked to remove everyone else).
-// Ultra Glooper / Ultra Horsey / Mega Bob / Mega Suly are these after they evolve (see evolveStore).
+// Ultra Glooper / Super Horsey / Mega Bob / Mega Suly / Mega Jeff are these after they evolve (see evolveStore).
 const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly', 'char-jef', 'char-eesu']);
 
 export const CHARACTERS: CharacterData[] = [
