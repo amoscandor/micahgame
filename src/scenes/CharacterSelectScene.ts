@@ -12,7 +12,7 @@ export interface CharacterData {
 
 // Only the user's own characters are playable (they asked to remove everyone else).
 // Ultra Glooper / Ultra Horsey / Mega Bob / Mega Suly are these after they evolve (see evolveStore).
-const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly', 'char-jef']);
+const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly', 'char-jef', 'char-eesu']);
 
 export const CHARACTERS: CharacterData[] = [
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
@@ -20,6 +20,7 @@ export const CHARACTERS: CharacterData[] = [
   { key: 'char-bob', name: 'Bob', gender: 'boy' },
   { key: 'char-suly', name: 'Suly', gender: 'girl' },
   { key: 'char-jef', name: 'Jeff', gender: 'boy' },
+  { key: 'char-eesu', name: 'Eesu', gender: 'boy' },
 ];
 
 // Evolving stop-motions the user made (sheet of frames, played on the select screen).

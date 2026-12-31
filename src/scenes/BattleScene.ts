@@ -4212,6 +4212,7 @@ export class BattleScene extends Phaser.Scene {
       const isBob = this.selectedCharKey === 'char-bob';
       const isSuly = this.selectedCharKey === 'char-suly';
       const isJef = this.selectedCharKey === 'char-jef';
+      const isEesu = this.selectedCharKey === 'char-eesu';
       const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + this.selectedCharKey.replace('char-', '') + '/';
       const loader = new THREE.TextureLoader();
       const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5, cy = 0): PhotoAnim => {
@@ -4290,6 +4291,19 @@ export class BattleScene extends Phaser.Scene {
         flip = isEvolved('char-jef')
           ? anim('mega_flip.png', 14, 11, 2, 3.183, 2.381, 0.5, 0.163) // Mega Jeff: the hand flips him over and back
           : anim('flip.png', 13, 11, 2, 2.702, 1.966, 0.5, 0.093);
+      } else if (isEesu) {
+        // Eesu (purple clay). Rolls along as a ball about 0.9 tall.
+        // Start: Eesu wiggles in from the right of the photo, squishes about and rolls into a
+        // ball. Frames keep the camera framing; the final ball is 0.568 of the frame tall and
+        // sits at 0.254 across.
+        chomp = anim('intro.png', 19, 7, 3, 3.199, 1.585, 0.254, 0);
+        introSeq = [0, 0, ...Array.from({ length: 19 }, (_, i) => i), 18, 18];
+        walk = anim('walk.png', 4, 4, 1, 1.457, 1.164);
+        // Death: squishes down flat into a pancake.
+        death = anim('death.png', 7, 7, 1, 1.826, 0.984);
+        // Backflip: the user's hand flips Eesu over, then Eesu flattens and rolls back up.
+        // Each frame is scaled to the same size (the camera zoomed in and out).
+        flip = anim('flip.png', 20, 14, 2, 1.508, 1.331, 0.5, 0.162);
       } else if (isBob) {
         // Bob (yellow clay head) rolls along like a tumbling cube. About 1.4 tall from behind.
         walk = isEvolved('char-bob')
@@ -7863,7 +7877,7 @@ export class BattleScene extends Phaser.Scene {
 
   // Characters made from the user's photos (no block body, no hands).
   private isPhotoChar(): boolean {
-    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob' || this.selectedCharKey === 'char-suly' || this.selectedCharKey === 'char-jef';
+    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob' || this.selectedCharKey === 'char-suly' || this.selectedCharKey === 'char-jef' || this.selectedCharKey === 'char-eesu';
   }
 
   // Play the photo character's intro (Glooper's chomp, Hoursey's close-up) when the fight starts.
