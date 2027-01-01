@@ -87,6 +87,7 @@ export class BattleScene extends Phaser.Scene {
   private jumpEdgePrev = false;
   private lastJumpTapTime = 0;
   private backflipActive = false;
+  private airFlipUsed = false; // only one backflip per jump, so spamming jump can't make you fly
   private backflipPhase = 0;
   private playerHP = 100;
   private playerMaxHP = 100;
@@ -175,6 +176,7 @@ export class BattleScene extends Phaser.Scene {
   };
   private static GLOOPER_WALK_FPS = 11; // waddle speed (photos per second)
   private static GLOOPER_FLIP_FPS = 14;
+  private static BOX_MONSTER_SCALE = 1.6; // Box Monster / Ultra Box Monster drawn this much bigger
   private static ULTRA_GLOOPER_SCALE = 1.4; // Ultra Glooper is this much bigger than his photo size
   private pLeftThigh!: THREE.Group; private pLeftShin!: THREE.Group;
   private pRightThigh!: THREE.Group; private pRightShin!: THREE.Group;
@@ -881,8 +883,9 @@ export class BattleScene extends Phaser.Scene {
       }
       before = new Set(this.scene3d.children);
       this.createAreaObjects(a);
-      // Pizza only in Randomstuff; quads in the Forest, dirt bikes in the Desert.
-      if (a === 0) this.createCheese();
+      // Cool Guys Pizza boxes in every area (the user asked for them in the Forest, Desert
+      // and Snow too); quads in the Forest, dirt bikes in the Desert.
+      this.createCheese();
       this.createCars();
       const moving = new Set<THREE.Object3D>([
         ...this.snowmen.slice(nSnow).map(s => s.mesh),
@@ -4373,6 +4376,10 @@ export class BattleScene extends Phaser.Scene {
         flip = anim('flip.png', 11, 11, 1, 2.485, 2.355, 0.446);
         introSeq = Array.from({ length: 25 }, (_, i) => i);
       }
+      // Box Monster and Ultra Box Monster: the user asked for both to be bigger.
+      if (isBoxMonster) {
+        for (const a of [walk, chomp, death, flip]) { a.w *= BattleScene.BOX_MONSTER_SCALE; a.h *= BattleScene.BOX_MONSTER_SCALE; }
+      }
       // Ultra Glooper towers over normal Glooper (the user asked for him taller).
       const ultraGlooper = isGlooper && isEvolved('char-glooper');
       if (ultraGlooper) {
@@ -5060,77 +5067,127 @@ export class BattleScene extends Phaser.Scene {
     tex.needsUpdate = true;
   }
 
-  private createGuns(): void {
+  // A BB gun model (used for BB Gun pickups).
+  private makeBBGunModel(): THREE.Group {
     const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, metalness: 0.6, roughness: 0.3 });
     const bbBlack = new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.4, roughness: 0.5 });
     const woodMat = new THREE.MeshStandardMaterial({ color: 0x6a4420, roughness: 0.85, metalness: 0.05 });
+    const group = new THREE.Group();
 
-    for (let i = 0; i < 150; i++) {
+    // BB gun body — slim rectangular receiver
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.3), bbBlack);
+    group.add(body);
+
+    // Thin barrel — long and skinny like a BB gun
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), darkMetal);
+    barrel.rotation.x = Math.PI / 2;
+    barrel.position.z = 0.15 + 0.25;
+    group.add(barrel);
+
+    // Muzzle tip
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.03, 6), darkMetal);
+    muzzle.rotation.x = Math.PI / 2;
+    muzzle.position.z = 0.15 + 0.5 + 0.015;
+    group.add(muzzle);
+
+    // Front sight — tiny nub
+    const fSight = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.006), darkMetal);
+    fSight.position.set(0, 0.05, 0.35);
+    group.add(fSight);
+
+    // Wooden stock — classic BB gun look
+    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.09, 0.25), woodMat);
+    stock.position.set(0, -0.01, -0.15 - 0.125);
+    group.add(stock);
+
+    // Stock curves down at the end (butt)
+    const butt = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, 0.06), woodMat);
+    butt.position.set(0, -0.03, -0.15 - 0.25 - 0.03);
+    butt.rotation.x = 0.2;
+    group.add(butt);
+
+    // Trigger guard
+    const guard = new THREE.Mesh(
+      new THREE.TorusGeometry(0.02, 0.003, 4, 8, Math.PI),
+      darkMetal
+    );
+    guard.position.set(0, -0.04, 0.0);
+    guard.rotation.y = Math.PI / 2;
+    group.add(guard);
+
+    // Pump lever under barrel (like a Daisy BB gun)
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.3), woodMat);
+    pump.position.set(0, -0.04, 0.15);
+    group.add(pump);
+
+    return group;
+  }
+
+  // Guns lying around the whole map. Which gun is picked at random, rarer guns less often.
+  // Each pickup shows that gun's own model (the same one you hold) with a glow ring in its
+  // rarity colour.
+  private createGuns(): void {
+    // [gun name, model key in fpGuns, how common]
+    const table: [string, string, number][] = [
+      ['BB Gun', 'bb_gun', 14],
+      ['Pistol', 'pistol', 12],
+      ['Revolver', 'pistol', 8],
+      ['Shotgun', 'shotgun', 9],
+      ['SMG', 'ar', 8],
+      ['Assault Rifle', 'ar', 7],
+      ['Burst Rifle', 'ar', 6],
+      ['Drum Gun', 'ar', 5],
+      ['Heavy Shotgun', 'shotgun', 4],
+      ['Sniper', 'sniper', 4],
+      ['Minigun', 'minigun', 3],
+      ['RPG', 'rpg', 2],
+      ['Gold SCAR', 'gold_scar', 2],
+    ];
+    const total = table.reduce((n, t) => n + t[2], 0);
+    const pick = () => { let r = Math.random() * total; for (const t of table) { r -= t[2]; if (r < 0) return t; } return table[0]; };
+    // Models: copies of the first-person guns, centred and made pickup-sized. The assault
+    // rifle model loads from a file, so AR-type pickups get it once it has loaded.
+    const models: Record<string, THREE.Object3D> = {};
+    const fit = (src: THREE.Object3D, len: number): THREE.Group => {
+      const m = src.clone(true); m.visible = true; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1);
+      const box = new THREE.Box3().setFromObject(m); const size = box.getSize(new THREE.Vector3()); const c = box.getCenter(new THREE.Vector3());
+      const sc = len / (Math.max(size.x, size.y, size.z) || 1);
+      const holder = new THREE.Group(); m.position.set(-c.x, -c.y, -c.z); holder.add(m); holder.scale.setScalar(sc);
+      return holder;
+    };
+    const arPickups: THREE.Group[] = [];
+    for (const key of ['pistol', 'shotgun', 'sniper', 'minigun', 'rpg', 'gold_scar']) {
+      if (this.fpGuns[key]) models[key] = fit(this.fpGuns[key], key === 'pistol' ? 0.6 : 1.1);
+    }
+    models['bb_gun'] = this.makeBBGunModel();
+    for (let i = 0; i < 420; i++) {
+      const gx = (Math.random() - 0.5) * 1900;
+      const gz = (Math.random() - 0.5) * 1900;
+      if (this.isOnRoad(gx, gz)) continue;
+      const [name, key] = pick();
+      const wep = Object.values(WEAPONS).find(w => w.name === name);
+      const color = wep ? wep.color : 0x44aaff;
       const group = new THREE.Group();
-
-      // BB gun body — slim rectangular receiver
-      const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.3), bbBlack);
-      group.add(body);
-
-      // Thin barrel — long and skinny like a BB gun
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), darkMetal);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.z = 0.15 + 0.25;
-      group.add(barrel);
-
-      // Muzzle tip
-      const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.03, 6), darkMetal);
-      muzzle.rotation.x = Math.PI / 2;
-      muzzle.position.z = 0.15 + 0.5 + 0.015;
-      group.add(muzzle);
-
-      // Front sight — tiny nub
-      const fSight = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.02, 0.006), darkMetal);
-      fSight.position.set(0, 0.05, 0.35);
-      group.add(fSight);
-
-      // Wooden stock — classic BB gun look
-      const stock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.09, 0.25), woodMat);
-      stock.position.set(0, -0.01, -0.15 - 0.125);
-      group.add(stock);
-
-      // Stock curves down at the end (butt)
-      const butt = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.07, 0.06), woodMat);
-      butt.position.set(0, -0.03, -0.15 - 0.25 - 0.03);
-      butt.rotation.x = 0.2;
-      group.add(butt);
-
-      // Trigger guard
-      const guard = new THREE.Mesh(
-        new THREE.TorusGeometry(0.02, 0.003, 4, 8, Math.PI),
-        darkMetal
-      );
-      guard.position.set(0, -0.04, 0.0);
-      guard.rotation.y = Math.PI / 2;
-      group.add(guard);
-
-      // Pump lever under barrel (like a Daisy BB gun)
-      const pump = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.025, 0.3), woodMat);
-      pump.position.set(0, -0.04, 0.15);
-      group.add(pump);
-
-      // Glow ring underneath
+      if (key === 'ar') arPickups.push(group);
+      else if (models[key]) group.add(models[key].clone(true));
+      // Glow ring underneath, in the gun's rarity colour
       const glow = new THREE.Mesh(
         new THREE.RingGeometry(0.2, 0.35, 16),
-        new THREE.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.5, side: THREE.DoubleSide })
+        new THREE.MeshBasicMaterial({ color: key === 'bb_gun' ? 0x44aaff : color, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
       );
       glow.rotation.x = -Math.PI / 2;
       glow.position.y = -0.1;
       group.add(glow);
-
-      const gx = (Math.random() - 0.5) * 900;
-      const gz = (Math.random() - 0.5) * 900;
-      if (this.isOnRoad(gx, gz)) continue;
       group.position.set(gx, this.getTerrainHeight(gx, gz) + 0.25, gz);
       group.rotation.y = Math.random() * Math.PI * 2;
       this.scene3d.add(group);
-      this.gunPickups.push({ group, name: 'BB Gun', color: 0x222222, picked: false });
+      this.gunPickups.push({ group, name, color, picked: false });
     }
+    const baseUrl = import.meta.env?.BASE_URL ?? '/';
+    new GLTFLoader().load(baseUrl + 'models/ar.glb', (gltf) => {
+      const ar = fit(gltf.scene, 1.0);
+      for (const g of arPickups) g.add(ar.clone(true));
+    });
   }
 
   // Materials for a "Cool Guys Pizza" box (BoxGeometry faces: +x, -x, +y top, -y, +z, -z).
@@ -8180,15 +8237,17 @@ export class BattleScene extends Phaser.Scene {
       if (jumpEdge) {
         const now = performance.now() / 1000;
         const onGround = this.playerJumpY <= 0.001 && this.playerVy <= 0.001;
-        if (now - this.lastJumpTapTime < 2.0 && this.lastJumpTapTime > 0 && !this.backflipActive) {
-          // Double-tap: backflip — launch up and spin no matter what state
+        if (now - this.lastJumpTapTime < 2.0 && this.lastJumpTapTime > 0 && !this.backflipActive && !this.airFlipUsed) {
+          // Double-tap: backflip — launch up and spin. Only once until you land again,
+          // otherwise tapping jump over and over keeps pushing you up (flying).
           this.playerVy = 10;
           this.backflipActive = true;
           this.backflipPhase = 0;
           this.lastJumpTapTime = 0;
+          this.airFlipUsed = true;
           if (this.glooper) this.glooper.flipTime = 0.0001;
-        } else {
-          if (onGround) this.playerVy = 14;
+        } else if (onGround) {
+          this.playerVy = 14;
           this.lastJumpTapTime = now;
         }
       }
@@ -8553,6 +8612,7 @@ export class BattleScene extends Phaser.Scene {
       if (this.playerJumpY <= 0) {
         this.playerJumpY = 0;
         this.playerVy = 0;
+        this.airFlipUsed = false;
       }
     }
     this.playerModel.position.set(this.playerPos.x, terrainY + this.playerJumpY, this.playerPos.z);
