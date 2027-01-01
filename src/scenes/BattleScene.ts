@@ -4213,6 +4213,7 @@ export class BattleScene extends Phaser.Scene {
       const isSuly = this.selectedCharKey === 'char-suly';
       const isJef = this.selectedCharKey === 'char-jef';
       const isEesu = this.selectedCharKey === 'char-eesu';
+      const isBoxMonster = this.selectedCharKey === 'char-boxmonster';
       const dir = (import.meta.env?.BASE_URL ?? '/') + 'assets/characters/' + this.selectedCharKey.replace('char-', '') + '/';
       const loader = new THREE.TextureLoader();
       const anim = (file: string, frames: number, cols: number, rows: number, w: number, h: number, cx = 0.5, cy = 0): PhotoAnim => {
@@ -4291,6 +4292,18 @@ export class BattleScene extends Phaser.Scene {
         flip = isEvolved('char-jef')
           ? anim('mega_flip.png', 14, 11, 2, 3.183, 2.381, 0.5, 0.163) // Mega Jeff: the hand flips him over and back
           : anim('flip.png', 13, 11, 2, 2.702, 1.966, 0.5, 0.093);
+      } else if (isBoxMonster) {
+        // Box Monster (orange paper box). Walks from behind about 1.06 tall.
+        walk = anim('walk.png', 4, 4, 1, 1.488, 1.1);
+        // Start: opens and shuts his mouth, then tumbles round to face away. Frames keep the
+        // camera framing; the last frame's box is 0.524 of the frame tall, 0.397 up, 0.522 across.
+        chomp = anim('intro.png', 14, 13, 2, 2.387, 2.02, 0.522, 0.397);
+        introSeq = [0, 0, 0, ...Array.from({ length: 14 }, (_, i) => i), 13, 13];
+        // No death photos yet: it uses the walk until the user sends them.
+        death = anim('walk.png', 4, 4, 1, 1.488, 1.1);
+        // Backflip: the user's hand flips him over (hand and sleeve cut out; one photo left out
+        // because only the thumb came through). Each frame scaled to the same size, centred.
+        flip = anim('flip.png', 12, 9, 2, 2.148, 1.29, 0.5, 0.092);
       } else if (isEesu) {
         // Eesu (purple clay). Rolls along as a ball about 0.9 tall.
         // Start: Eesu wiggles in from the right of the photo, squishes about and rolls into a
@@ -7893,7 +7906,7 @@ export class BattleScene extends Phaser.Scene {
 
   // Characters made from the user's photos (no block body, no hands).
   private isPhotoChar(): boolean {
-    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob' || this.selectedCharKey === 'char-suly' || this.selectedCharKey === 'char-jef' || this.selectedCharKey === 'char-eesu';
+    return this.selectedCharKey === 'char-glooper' || this.selectedCharKey === 'char-hoursey' || this.selectedCharKey === 'char-bob' || this.selectedCharKey === 'char-suly' || this.selectedCharKey === 'char-jef' || this.selectedCharKey === 'char-eesu' || this.selectedCharKey === 'char-boxmonster';
   }
 
   // Play the photo character's intro (Glooper's chomp, Hoursey's close-up) when the fight starts.

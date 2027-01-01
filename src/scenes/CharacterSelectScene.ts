@@ -12,7 +12,7 @@ export interface CharacterData {
 
 // Only the user's own characters are playable (they asked to remove everyone else).
 // Ultra Glooper / Super Horsey / Mega Bob / Mega Suly / Mega Jeff are these after they evolve (see evolveStore).
-const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly', 'char-jef', 'char-eesu']);
+const PLAYABLE = new Set(['char-glooper', 'char-hoursey', 'char-bob', 'char-suly', 'char-jef', 'char-eesu', 'char-boxmonster']);
 
 export const CHARACTERS: CharacterData[] = [
   { key: 'char-glooper', name: 'Glooper', gender: 'boy' },
@@ -21,6 +21,7 @@ export const CHARACTERS: CharacterData[] = [
   { key: 'char-suly', name: 'Suly', gender: 'girl' },
   { key: 'char-jef', name: 'Jeff', gender: 'boy' },
   { key: 'char-eesu', name: 'Eesu', gender: 'boy' },
+  { key: 'char-boxmonster', name: 'Box Monster', gender: 'boy' },
 ];
 
 // Evolving stop-motions the user made (sheet of frames, played on the select screen).
@@ -38,6 +39,8 @@ const EVOLVE_FILMS: Record<string, EvolveFilm> = {
   'char-hoursey': { file: 'assets/characters/hoursey/evolve.png', frames: 21, frameWidth: 286, frameHeight: 256, fps: 10 },
   // Eesu grows an eye, a hat and a mouth (18 photos).
   'char-eesu': { file: 'assets/characters/eesu/evolve.png', frames: 18, frameWidth: 230, frameHeight: 256, fps: 10 },
+  // Box Monster grows into a big red box with a new grinning face.
+  'char-boxmonster': { file: 'assets/characters/boxmonster/evolve.png', frames: 12, frameWidth: 429, frameHeight: 256, fps: 6 },
 };
 
 

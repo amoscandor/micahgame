@@ -39,6 +39,7 @@ const ULTRA_PORTRAITS: Record<string, string> = {
   'char-suly': 'char-suly-ultra',
   'char-hoursey': 'char-hoursey-ultra',
   'char-eesu': 'char-eesu-ultra',
+  'char-boxmonster': 'char-boxmonster-ultra',
 };
 
 // Which picture to show for a character: its Ultra picture once evolved, if it has one.
