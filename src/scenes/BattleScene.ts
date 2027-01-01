@@ -4293,17 +4293,31 @@ export class BattleScene extends Phaser.Scene {
           ? anim('mega_flip.png', 14, 11, 2, 3.183, 2.381, 0.5, 0.163) // Mega Jeff: the hand flips him over and back
           : anim('flip.png', 13, 11, 2, 2.702, 1.966, 0.5, 0.093);
       } else if (isBoxMonster) {
-        // Box Monster (orange paper box). Walks from behind about 1.06 tall.
-        walk = anim('walk.png', 4, 4, 1, 1.488, 1.1);
+        const ultraBox = isEvolved('char-boxmonster');
+        // Box Monster (orange paper box). Walks from behind about 1.06 tall; Ultra Box Monster
+        // (big red box) about 1.35 tall.
+        walk = ultraBox
+          ? anim('ultra_walk.png', 4, 4, 1, 2.006, 1.42)
+          : anim('walk.png', 4, 4, 1, 1.488, 1.1);
         // Start: opens and shuts his mouth, then tumbles round to face away. Frames keep the
-        // camera framing; the last frame's box is 0.524 of the frame tall, 0.397 up, 0.522 across.
-        chomp = anim('intro.png', 14, 13, 2, 2.387, 2.02, 0.522, 0.397);
-        introSeq = [0, 0, 0, ...Array.from({ length: 14 }, (_, i) => i), 13, 13];
-        // No death photos yet: it uses the walk until the user sends them.
-        death = anim('walk.png', 4, 4, 1, 1.488, 1.1);
+        // camera framing, so the anchor is where the last frame's box sits.
+        if (ultraBox) {
+          chomp = anim('ultra_intro.png', 15, 11, 2, 2.338, 1.726, 0.507, 0.197);
+          introSeq = [0, 0, 0, ...Array.from({ length: 15 }, (_, i) => i), 14, 14];
+        } else {
+          chomp = anim('intro.png', 14, 13, 2, 2.387, 2.02, 0.522, 0.397);
+          introSeq = [0, 0, 0, ...Array.from({ length: 14 }, (_, i) => i), 13, 13];
+        }
+        // Death: the user's hand opens his lid and he's left lying open (shot on a couch, no
+        // green screen). Sized so the box is about as wide as in his walk. Ultra Box Monster's
+        // is the same with the big red box.
+        death = ultraBox ? anim('ultra_death.png', 7, 7, 1, 1.93, 1.32) : anim('death.png', 6, 6, 1, 1.75, 1.72);
         // Backflip: the user's hand flips him over (hand and sleeve cut out; one photo left out
         // because only the thumb came through). Each frame scaled to the same size, centred.
-        flip = anim('flip.png', 12, 9, 2, 2.148, 1.29, 0.5, 0.092);
+        flip = ultraBox
+          // Ultra Box Monster's own backflip (hand cut out; one photo left out).
+          ? anim('ultra_flip.png', 14, 8, 2, 3.257, 1.83, 0.5, 0.131)
+          : anim('flip.png', 12, 9, 2, 2.148, 1.29, 0.5, 0.092);
       } else if (isEesu) {
         // Eesu (purple clay). Rolls along as a ball about 0.9 tall.
         // Start: Eesu wiggles in from the right of the photo, squishes about and rolls into a
